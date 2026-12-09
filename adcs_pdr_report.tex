@@ -283,7 +283,7 @@ feasible from a resource standpoint.
 
 \subsection{Equations of motion}
 Attitude kinematics and rigid-body dynamics with reaction wheels are
-\cite{bayard2021pointing}
+\cite{bayard2010pointing}
 \begin{align}
 \dot{\qv} &= \tfrac12\,\qv \otimes [0,\wv], \\
 I\dot{\wv} &= \vb{\tau}_{\mathrm{ext}} - \wv\times\!\big(I\wv + \vb{h}_w\big)
@@ -329,8 +329,9 @@ $K=R^{-1}B^{\!\top}P$, the standard LQR solution
 
 \subsection{Two designs on one model}
 We use two LQR designs on Eq.~\eqref{eq:linmodel}, selected by a supervisor
-(gain scheduling). Weights follow Bryson's rule \cite{paluszek2023adcs}:
-$Q_{ii}=1/x_{i,\max}^2$, $R_{jj}=\rho/u_{\max}^2$. The guaranteed per-axis
+(gain scheduling). Weights follow Bryson's rule,
+$Q_{ii}=1/x_{i,\max}^2$, $R_{jj}=\rho/u_{\max}^2$
+\todo{source: Bryson \& Ho, Applied Optimal Control, 1975; not in documents/}. The guaranteed per-axis
 torque authority computed from the pyramid and the wheel limit is
 $u_{\max}=\SI{5.3e-4}{\newton\metre}$, and the body-rate normalizer is the
 momentum-capacity rate $\omega_{\mathrm{cap}}=\SI{3.2}{\radian\per\second}$.
@@ -541,8 +542,9 @@ the \SI{0.01}{\degree\per\second} R2 target.}
 \section{Bonus: magnetorquer momentum dumping}
 \label{sec:bonus}
 
-Reaction wheels accumulate momentum and must be unloaded. We use the
-cross-product law \cite{arefkhani2020cmlqr}
+Reaction wheels accumulate momentum and must be unloaded. We use the standard
+cross-product magnetorquer law, which produces a torque perpendicular to the
+local field \cite{arefkhani2020cmlqr}
 \begin{equation}
 \vb{m}=\frac{k}{|\vb{B}|^2}\,(\vb{h}_w\times\vb{B}),\qquad
 \vb{\tau}_{\mathrm{mag}}=\vb{m}\times\vb{B}=-k\,\vb{h}_{w,\perp},

@@ -16,8 +16,9 @@ PDR report. Written for the author, to defend or revisit before submission.
 - Citation metadata in `references.bib` was read off the first page of each PDF
   (title, authors, year, publisher). Babcock is listed as 2011 because the paper
   is from the "25th Annual AIAA/USU Conference on Small Satellites" (2011); the
-  PDF does not print the year directly. Bayard is dated 2021 from the filename,
-  not the document. Confirm both if a grader is strict about dates.
+  PDF does not print the year directly. Bayard: the filename said 2021 but the
+  document states "Copyright (c) 2010 John Wiley & Sons" (Encyclopedia of
+  Aerospace Engineering); corrected to 2010 in references.bib (Pass 3).
 
 ## Hardware parameter choices
 
