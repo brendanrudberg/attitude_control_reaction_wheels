@@ -106,7 +106,6 @@
     "n_orbits": 3.0
   },
   "figs": {
-    "overview_baseline": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_baseline.pdf",
     "overview_proposed": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_proposed.pdf",
     "momentum_baseline": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\momentum_baseline.pdf",
     "pointing_modes": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\pointing_modes.pdf",

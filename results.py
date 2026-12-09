@@ -84,7 +84,6 @@ def main():
         rows.append((name, "Baseline (cascaded)", metrics(Hb, False)))
         rows.append((name, "Proposed (LQR+MEKF)", metrics(Hp, estp)))
         if name == "Nominal slew":
-            figs["overview_baseline"] = plotting.plot_overview(Hb, "overview_baseline.pdf")
             figs["overview_proposed"] = plotting.plot_overview(Hp, "overview_proposed.pdf")
             figs["momentum_baseline"] = plotting.plot_momentum(Hb, "momentum_baseline.pdf")
             figs["pointing_modes"] = plotting.plot_pointing_modes(Hp, "pointing_modes.pdf")

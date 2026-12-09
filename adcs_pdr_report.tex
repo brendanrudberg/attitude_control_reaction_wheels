@@ -449,16 +449,20 @@ the $\pm3\sigma$ envelope from $P$. The attitude error converges from
 standard deviation matches the filter's $\sigma$ per axis (for example
 \SI{0.016}{\degree} vs.\ \SI{0.011}{\degree} on the least-observed axis), with a
 sub-\SI{0.1}{\degree} steady bias on the axes seen only through the noisier
-magnetometer. The estimate meets R4; the magnetometer-axis bias is not captured
-by the zero-mean covariance, so the $3\sigma$ bound is slightly optimistic on
-those axes.
+magnetometer. During the fast slew the $y$ and $z$ errors briefly leave the
+$3\sigma$ bound because the linearized covariance does not model the large-rate
+transient; they return inside it once the slew completes. The estimate meets R4
+in steady state; the magnetometer-axis bias is not captured by the zero-mean
+covariance, so the bound is slightly optimistic there.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\textwidth]{estimator.pdf}
 \caption{MEKF attitude-error estimate versus truth with $\pm3\sigma$ bounds from
-$P$. The error stays within the shrinking covariance envelope and the bias is
-learned within the first few seconds.}
+$P$. The bias is learned within the first few seconds and the error settles
+inside the envelope; during the fast slew ($t\approx3$--\SI{12}{\second}) the $y$
+and $z$ errors briefly exceed the bound, which the linearized covariance does not
+model.}
 \label{fig:estimator}
 \end{figure}
 
