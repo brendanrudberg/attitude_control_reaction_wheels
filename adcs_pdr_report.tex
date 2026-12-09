@@ -136,7 +136,7 @@ performance and robustness. We define the following metrics, all computed by
 \begin{description}[leftmargin=1.5em]
 \item[Settling time $t_s$] time after command for the pointing-error angle to
   enter and remain within \SI{2}{\percent} of the commanded slew magnitude.
-\item[Steady-state pointing error] mean error angle over the final
+\item[Steady-state pointing error] mean pointing error over the final
   \SI{5}{\second} of the run (R1).
 \item[Pointing stability (jitter)] mean body-rate magnitude over the final
   \SI{5}{\second} (R2).
@@ -380,9 +380,9 @@ Fine & $-3.23\pm3.24j$, integral $-0.40$ & 0.71 & 10.0 (integral-limited) \\
 \end{table}
 
 \subsection{Switching, feedforward, saturation}
-The supervisor switches slew$\to$fine when the error angle and rate are both
-small (below \SI{5}{\degree} and \SI{0.02}{\radian\per\second}) and back to slew only
-above a larger error (\SI{15}{\degree}). The hysteresis prevents chatter, and the
+The supervisor switches slew$\to$fine when the pointing-error angle and rate are
+both small (below \SI{5}{\degree} and \SI{0.02}{\radian\per\second}) and back to slew
+only above a larger error (\SI{15}{\degree}). The hysteresis prevents chatter, and the
 integrator resets on entry to fine mode so the switch causes no torque jump.
 Figure~\ref{fig:modes} shades the fine-pointing intervals. The active gain is
 applied to the full quaternion-error vector so large slews remain well behaved.
@@ -559,9 +559,9 @@ local field \cite{arefkhani2020cmlqr}
 \vb{m}=\frac{k}{|\vb{B}|^2}\,(\vb{h}_w\times\vb{B}),\qquad
 \vb{\tau}_{\mathrm{mag}}=\vb{m}\times\vb{B}=-k\,\vb{h}_{w,\perp},
 \end{equation}
-so only the component of wheel momentum perpendicular to the local field
-$\vb{B}$ is removed at any instant; as $\vb{B}$ rotates over an orbit, all
-components become dumpable. The dipole $\vb{m}$ is clipped to the magnetorquer
+with scalar gain $k>0$ and commanded dipole $\vb{m}$, so only the component of
+wheel momentum perpendicular to the local field $\vb{B}$ is removed at any
+instant; as $\vb{B}$ rotates over an orbit, all components become dumpable. The dipole $\vb{m}$ is clipped to the magnetorquer
 limit, and $\vb{B}$ comes from a dipole field along a circular LEO orbit rotated
 into the body frame. Starting from heavily loaded wheels and holding attitude,
 the controller keeps pointing while the magnetorquers unload the wheels.
