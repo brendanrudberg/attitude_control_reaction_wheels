@@ -160,7 +160,8 @@ def run_sim(p):
         H["bias_est"].append((est.bias.copy() if est is not None else np.zeros(3)))
         # attitude estimate error angle vs truth
         if est is not None:
-            dq = quat_mult(quat_conj(q_true), q_hat)
+            # local error consistent with MEKF P: q_true = q_hat (x) dq
+            dq = quat_mult(quat_conj(q_hat), q_true)
             if dq[0] < 0:
                 dq = -dq
             H["att_err_est"].append(2.0 * dq[1:])   # small-angle error vector [rad]
