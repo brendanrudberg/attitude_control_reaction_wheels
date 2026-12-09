@@ -223,6 +223,16 @@ The baseline is also run through the robustness cases in
 Section~\ref{sec:results}; it completes them (with truth feedback) but at higher
 peak wheel speed and without any fault handling or estimation.
 
+The rest of the report addresses each deficiency. The corrected plant
+(Section~\ref{sec:dynamics}) restores the gyroscopic term and momentum
+conservation (deficiencies 6--8). The gain-scheduled LQR
+(Section~\ref{sec:controller}) replaces the first-order loop with a second-order
+design, removes the dead rate limit, and preserves torque direction under
+saturation (1, 2, 4). Realistic CW0017 wheels, used throughout the design and
+results (Sections~\ref{sec:design} and \ref{sec:results}), replace the oversized
+baseline wheels (3). The MEKF (Section~\ref{sec:estimator}) removes the reliance
+on perfect attitude knowledge (5).
+
 %======================================================================
 \section{System design and feasibility}
 \label{sec:design}
