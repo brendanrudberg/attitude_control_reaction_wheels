@@ -6,22 +6,20 @@ Cross-product control law:
     tau_mag = m x B  =  -k * (component of h_wheels perpendicular to B)
 so only wheel momentum perpendicular to the local field B can be removed at any
 instant; over an orbit B rotates and all components become dumpable. The dipole
-m is clipped to the magnetorquer limit. B comes from a tilted-dipole Earth field
-along a circular LEO orbit, rotated into the body frame with the true attitude.
+m is clipped to the magnetorquer limit. B comes from a non-tilted dipole Earth
+field along a circular polar LEO orbit, rotated into the body frame with the true
+attitude.
 """
 import numpy as np
 from math_functions import quat_to_dcm
 
-B0 = 3.12e-5    # mean geomagnetic field strength at Earth's surface [T] [ASSUMED]
-
 
 def dipole_field_inertial(t, p):
-    """Simple non-tilted dipole along a circular polar orbit, inertial frame [T]."""
+    """Non-tilted dipole along a circular polar orbit, inertial frame [T]."""
     r = p["orbit_alt"] + 6.371e6
     n = np.sqrt(3.986e14 / r**3)          # orbital rate [rad/s]
     u = n * t                              # argument of latitude
-    scale = B0 * (6.371e6 / r)**3
-    # Polar orbit dipole approximation (Wertz-style): radial/along-track swing.
+    scale = p["b_field_mag"] * (6.371e6 / r)**3
     bx = -2.0 * np.sin(u)
     by = 0.0 * u
     bz = np.cos(u)

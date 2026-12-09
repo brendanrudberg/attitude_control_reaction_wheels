@@ -105,7 +105,7 @@ def run_sim(p):
         else:
             tau_cmd, _ = cascaded_attitude_controller(
                 q_err[1:], w_hat, I, Ts=p["T_settle"], zeta=p["zeta"],
-                omega_max=2.0, torque_max=None,
+                omega_max=2.0,
             )
             mode = 0
 

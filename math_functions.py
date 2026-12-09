@@ -45,19 +45,10 @@ def quat_norm(q):
 
 
 def quat_to_dcm(q):
-    """Convert quaternion to direction cosine matrix (DCM)."""
+    """Quaternion to direction cosine matrix (body-to-inertial)."""
     q0, q1, q2, q3 = q
     return np.array([
         [1-2*(q2*q2+q3*q3), 2*(q1*q2-q0*q3), 2*(q1*q3+q0*q2)],
         [2*(q1*q2+q0*q3), 1-2*(q1*q1+q3*q3), 2*(q2*q3-q0*q1)],
         [2*(q1*q3-q0*q2), 2*(q2*q3+q0*q1), 1-2*(q1*q1+q2*q2)]
-    ])
-
-
-def dcm_to_rotvec(C_err):
-    """Extract rotation vector from DCM error."""
-    return 0.5 * np.array([
-        C_err[2,1]-C_err[1,2],
-        C_err[0,2]-C_err[2,0],
-        C_err[1,0]-C_err[0,1]
     ])
