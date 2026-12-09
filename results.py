@@ -120,46 +120,38 @@ def main():
         n_orbits=float(pd["t_total"]/5671.0),
     )
 
-    # ---- write LaTeX tables ----
-    lines = []
-    lines.append("% main comparison table")
-    lines.append("\\begin{tabular}{llrrrrrr}")
-    lines.append("\\toprule")
-    lines.append("Scenario & Design & $t_s$ [s] & SS err [deg] & peak $\\omega_w$ [rad/s] "
-                 "& peak $\\tau_w$ [mN$\\cdot$m] & peak $H_w$ [mN$\\cdot$ms] & est err [deg] \\\\")
-    lines.append("\\midrule")
-    for name, design, m in rows:
-        lines.append(f"{name} & {design} & {fmt(m['settle_s'])} & {fmt(m['ss_err_deg'],3)} & "
-                     f"{fmt(m['peak_wheel_rads'],1)} & {fmt(m['peak_tau_mNm'],3)} & "
-                     f"{fmt(m['peak_Hw_mNms'],3)} & {fmt(m['est_err_deg'],3)} \\\\")
-    lines.append("\\bottomrule")
-    lines.append("\\end{tabular}")
-    lines.append("")
-    lines.append("% truth-fed vs estimate-fed (proposed, nominal)")
-    lines.append("\\begin{tabular}{lrrr}")
-    lines.append("\\toprule")
-    lines.append("Feedback & $t_s$ [s] & SS err [deg] & est err [deg] \\\\")
-    lines.append("\\midrule")
-    lines.append(f"True state & {fmt(tf['settle_s'])} & {fmt(tf['ss_err_deg'],3)} & -- \\\\")
-    lines.append(f"MEKF estimate & {fmt(ef['settle_s'])} & {fmt(ef['ss_err_deg'],3)} & {fmt(ef['est_err_deg'],3)} \\\\")
-    lines.append("\\bottomrule")
-    lines.append("\\end{tabular}")
-    lines.append("")
-    lines.append("% desaturation")
-    lines.append("\\begin{tabular}{lr}")
-    lines.append("\\toprule")
-    lines.append("Quantity & Value \\\\ \\midrule")
-    lines.append(f"Orbits simulated & {desat['n_orbits']:.1f} \\\\")
-    lines.append(f"Wheel momentum start & {desat['Hw_start_mNms']:.3f} mN$\\cdot$ms \\\\")
-    lines.append(f"Wheel momentum end & {desat['Hw_end_mNms']:.3f} mN$\\cdot$ms \\\\")
-    lines.append(f"Reduction & {desat['drop_pct']:.0f}\\% \\\\")
-    lines.append(f"Peak pointing error & {desat['peak_pt_deg']:.4f} deg \\\\")
-    lines.append(f"Peak dipole & {desat['peak_dipole']:.3f} A$\\cdot$m$^2$ \\\\")
-    lines.append("\\bottomrule")
-    lines.append("\\end{tabular}")
+    # ---- write LaTeX table bodies (one tabular per file, \input-able) ----
+    def write(fn, lines):
+        with open(os.path.join(OUT, fn), "w") as f:
+            f.write("\n".join(lines))
 
-    with open(os.path.join(OUT, "tables.tex"), "w") as f:
-        f.write("\n".join(lines))
+    main_tab = ["\\begin{tabular}{llrrrrrr}", "\\toprule",
+                "Scenario & Design & $t_s$ [s] & SS err [deg] "
+                "& peak $\\omega_w$ [rad/s] & peak $\\tau_w$ [mN$\\cdot$m] "
+                "& peak $H_w$ [mN$\\cdot$m$\\cdot$s] & est err [deg] \\\\", "\\midrule"]
+    for name, design, m in rows:
+        main_tab.append(f"{name} & {design} & {fmt(m['settle_s'])} & {fmt(m['ss_err_deg'],3)} & "
+                        f"{fmt(m['peak_wheel_rads'],1)} & {fmt(m['peak_tau_mNm'],3)} & "
+                        f"{fmt(m['peak_Hw_mNms'],3)} & {fmt(m['est_err_deg'],3)} \\\\")
+    main_tab += ["\\bottomrule", "\\end{tabular}"]
+    write("tab_main.tex", main_tab)
+
+    truth_tab = ["\\begin{tabular}{lrrr}", "\\toprule",
+                 "Feedback & $t_s$ [s] & SS err [deg] & est err [deg] \\\\", "\\midrule",
+                 f"True state & {fmt(tf['settle_s'])} & {fmt(tf['ss_err_deg'],3)} & -- \\\\",
+                 f"MEKF estimate & {fmt(ef['settle_s'])} & {fmt(ef['ss_err_deg'],3)} & {fmt(ef['est_err_deg'],3)} \\\\",
+                 "\\bottomrule", "\\end{tabular}"]
+    write("tab_truth.tex", truth_tab)
+
+    desat_tab = ["\\begin{tabular}{lr}", "\\toprule", "Quantity & Value \\\\ \\midrule",
+                 f"Orbits simulated & {desat['n_orbits']:.1f} \\\\",
+                 f"Wheel momentum, start & \\SI{{{desat['Hw_start_mNms']:.3f}}}{{\\milli\\newton\\metre\\second}} \\\\",
+                 f"Wheel momentum, end & \\SI{{{desat['Hw_end_mNms']:.3f}}}{{\\milli\\newton\\metre\\second}} \\\\",
+                 f"Reduction & {desat['drop_pct']:.0f}\\% \\\\",
+                 f"Peak pointing error & \\SI{{{desat['peak_pt_deg']:.4f}}}{{\\degree}} \\\\",
+                 f"Peak dipole & \\SI{{{desat['peak_dipole']:.3f}}}{{\\ampere\\metre\\squared}} \\\\",
+                 "\\bottomrule", "\\end{tabular}"]
+    write("tab_desat.tex", desat_tab)
 
     numbers = dict(
         rows=[(n, d, m) for n, d, m in rows],

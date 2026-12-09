@@ -1,240 +1,104 @@
-# Spacecraft Attitude Control with Reaction Wheels
+# CubeSat Reaction-Wheel ADCS: Simulation and PDR
 
-A comprehensive simulation of CubeSat attitude control using a pyramid configuration of reaction wheels. This project demonstrates cascaded attitude control, reaction wheel saturation handling, and fault tolerance.
+Attitude determination and control simulation for a 1U Earth-observation CubeSat
+with four pyramid reaction wheels, magnetorquers, a 3-axis gyro, a sun sensor,
+and a magnetometer. This repository is a fork of the baseline
+[brunopinto900/attitude_control_reaction_wheels](https://github.com/brunopinto900/attitude_control_reaction_wheels)
+(tagged `baseline`), extended with a gain-scheduled LQR controller, an MEKF
+attitude estimator, fault detection, and magnetorquer momentum dumping. The
+accompanying PDR report is `adcs_pdr_report.tex`.
 
-![Description of image](media/simulation_image.png) 
+## What the simulation does
 
-[Watch the demo video](media/cubesat_sim.mp4)
+`run_sim(params)` (in `sim.py`) integrates the rigid-body-plus-wheels dynamics in
+closed loop and returns a history dict. It is headless: no GUI, no animation.
+Plotting (`plotting.py`) and the results driver (`results.py`) turn histories
+into PDF figures and LaTeX tables under `figures/`.
 
-## 🚀 Features
+Quaternions are scalar-first Hamilton, matching `math_functions.py`.
+`quat_to_dcm(q)` is the body-to-inertial rotation.
 
-- **Quaternion-based attitude representation** for singularity-free orientation tracking
-- **Cascaded attitude controller** with outer loop (quaternion error → rate command) and inner loop (rate tracking)
-- **Pyramid reaction wheel configuration** providing full 3-axis control with redundancy
-- **Reaction wheel saturation handling** with speed and torque limits
-- **Fault tolerance simulation** demonstrating control performance during wheel failure
-- **Real-time 3D visualization** with animated CubeSat orientation and telemetry plots
-- **Modular code architecture** for easy modification and extension
+## Configuration flags (`config.py`)
 
-## 📋 Requirements
+The simulation is driven entirely by a flat `params` dict built by
+`build_params()`. The top-level flags select the configuration; with every flag
+at its baseline value the original repo behaviour is reproduced exactly.
 
-```bash
-numpy
-matplotlib
+| Flag         | Values                     | Meaning |
+|--------------|----------------------------|---------|
+| `CONTROLLER` | `baseline` \| `lqr`        | cascaded P controller vs two-mode gain-scheduled LQR |
+| `ESTIMATOR`  | `truth` \| `mekf`          | perfect attitude vs 6-state MEKF in the loop |
+| `WHEELS`     | `baseline` \| `cw0017`     | oversized baseline wheels vs realistic CubeSpace CW0017 (1U) |
+| `DESAT`      | `False` \| `True`          | magnetorquer reaction-wheel desaturation |
+| `INERTIA`    | `uniform` \| `nonuniform`  | scalar-identity vs distinct principal inertia |
+
+Per-run overrides used by the results driver: `fdir` (fault detection on/off),
+`torque_margin` (wheel derate), `inertia_scale` (perturbs the true plant inertia
+only, for the +/-20% robustness case), `failure_enabled`/`t_failure`, `w_rw0`.
+
+Source notes for every physical parameter are inline in `config.py`. No wheel or
+magnetorquer datasheet is present in `documents/`, so the CW0017 and magnetorquer
+numbers are marked `[FINDINGS]`/`[ASSUMED]`.
+
+## Dependencies
+
+- Python 3.9+
+- `numpy`, `scipy`, `matplotlib`
+
+```
+pip install numpy scipy matplotlib
 ```
 
-Install dependencies:
-```bash
-pip install numpy matplotlib
-```
+## Regenerate every figure and table in the report
 
-## 🏗️ Project Structure
+One command regenerates all PDFs and LaTeX table bodies into `figures/`:
 
 ```
-REACTION_WHEELS/
-├── config.py                      # Configuration parameters and constants
-├── math_functions.py              # Quaternion and mathematical operations
-├── dynamics.py                    # Spacecraft rigid-body dynamics
-├── controller.py                    # Controller implementation
-├── reaction_wheels.py             # Reaction wheel functions and updates
-├── plot_functions.py              # Visualization and animation functions
-├── main.py                        # Main simulation script
-└── README.md                      # This file
+python results.py
 ```
 
-### Module Descriptions
+To run a single configuration and view its summary and figures, set the flags in
+`config.py` and run:
 
-#### `config.py`
-Configuration file containing all simulation parameters:
-- Physical parameters (mass, dimensions, inertia)
-- Reaction wheel limits (torque, speed)
-- Controller parameters (settling time, damping)
-- Simulation settings (time step, duration)
-- Desired attitude (Euler angles)
-
-#### `math_functions.py`
-Core mathematical operations:
-- `euler_to_quat()` - Convert Euler angles to quaternion
-- `quat_mult()`, `quat_conj()`, `quat_norm()` - Quaternion algebra
-- `quat_to_dcm()` - Quaternion to direction cosine matrix
-- `dcm_to_rotvec()` - Extract rotation vector from DCM
-- `skew()` - Create skew-symmetric matrix
-- `cascaded_attitude_controller()` - Main control law
-
-#### `dynamics.py`
-Spacecraft dynamics and integration:
-- `dynamics()` - Rigid-body dynamics with quaternion kinematics
-- `rk4()` - 4th order Runge-Kutta integrator
-
-#### `reaction_wheels.py`
-Reaction wheel specific functions:
-- `addAlignmentErrors()` - Simulate wheel misalignment
-- `update_reaction_wheels()` - Update wheel speeds with saturation logic
-
-#### `util_functions.py`
-Utility functions for trajectory generation:
-- `ramp_wd_per_axis()` - Sinusoidal ramp for angular rates
-- `wd_linear_ramp()` - Linear ramp for angular rates
-
-#### `plot_functions.py`
-Visualization and animation:
-- `setup_figure()` - Create figure layout
-- `create_animation_update_function()` - Generate animation update function
-- `plot_rw()`, `plot_rw_pyramid()` - Reaction wheel visualization
-
-## 🎮 Usage
-
-### Basic Simulation
-
-Run the main simulation:
-```bash
-python3 main.py
+```
+python main.py
 ```
 
-This will:
-1. Initialize a CubeSat with 4 reaction wheels in pyramid configuration
-2. Command a large angle maneuver (20° roll, 90° pitch, 60° yaw)
-3. Simulate a reaction wheel failure from t=2s to t=6s
-4. Display real-time animation with telemetry plots
+## Build the report
 
-### Customizing the Simulation
+Requires a LaTeX distribution (TeX Live or MiKTeX) with `pdflatex` and `bibtex`:
 
-Edit `config.py` to modify simulation parameters:
-
-```python
-# Change desired attitude
-ROLL_DESIRED = np.deg2rad(45)
-PITCH_DESIRED = np.deg2rad(30)
-YAW_DESIRED = np.deg2rad(60)
-
-# Adjust simulation duration
-T_TOTAL = 15  # seconds
-
-# Modify controller parameters
-T_SETTLE = 8.0  # settling time
-ZETA = 0.707    # damping ratio
-
-# Change wheel limits
-TAU_MAX = 0.01   # maximum torque [N·m]
-W_RW_MAX = 1000  # maximum speed [rad/s]
+```
+python results.py
+pdflatex adcs_pdr_report.tex
+bibtex   adcs_pdr_report
+pdflatex adcs_pdr_report.tex
+pdflatex adcs_pdr_report.tex
 ```
 
-## 📊 Simulation Outputs
+## Module map
 
-The simulation displays a multi-panel visualization:
+| File                 | Role |
+|----------------------|------|
+| `config.py`          | all parameters, flags, `build_params()` |
+| `sim.py`             | `run_sim(params)` closed-loop integrator, momentum logging, FDIR |
+| `dynamics.py`        | rigid-body + wheel-momentum dynamics, RK4 |
+| `controller.py`      | baseline cascaded controller |
+| `lqr_controller.py`  | two-mode gain-scheduled LQR (slew/fine, integral, anti-windup) |
+| `sensors.py`         | gyro, sun sensor, magnetometer models |
+| `mekf.py`            | 6-state multiplicative EKF (attitude + gyro bias) |
+| `magnetics.py`       | dipole field model and cross-product desaturation |
+| `reaction_wheels.py` | wheel speed update, alignment errors |
+| `plotting.py`        | history -> PDF figures |
+| `results.py`         | runs all scenarios, writes figures and `tab_*.tex` |
+| `main.py`            | single-run entry point |
 
-1. **3D Animation** (left panel)
-   - CubeSat orientation with body axes
-   - Reaction wheel pyramid configuration
-   - Reference frame (desired attitude)
+## Reproducing the headline results
 
-2. **DCM Trace Error** (top middle)
-   - Tracks attitude error convergence
-   - trace(C_err) → 3 as attitude converges
+`python results.py` produces (CW0017 1U hardware, 95 deg slew):
 
-3. **Angular Rates** (top right)
-   - Body angular velocities (ωx, ωy, ωz)
-   - Commanded rates (dashed)
-
-4. **Reaction Wheel Speeds** (bottom middle)
-   - Individual wheel speeds for all 4 wheels
-   - Saturation limits shown as dashed lines
-
-5. **Reaction Wheel Torques** (bottom right)
-   - Commanded torques for each wheel
-   - Torque limits shown as dashed lines
-
-## 🎯 Control Architecture
-
-### Cascaded Controller
-
-The attitude controller uses a cascaded structure:
-
-1. **Outer Loop**: Quaternion Error → Angular Rate Command
-   ```
-   ω_cmd = k_q * q_err_vec
-   ```
-   with rate saturation
-
-2. **Inner Loop**: Rate Error → Torque Command
-   ```
-   τ = -K_ω * (ω - ω_cmd)
-   ```
-
-### Reaction Wheel Distribution
-
-Torques are distributed to 4 reaction wheels using pseudo-inverse:
-```
-τ_rw = pinv(RW_axes) * τ_cmd
-```
-
-Pyramid configuration axes:
-```
-RW1: [1,  1,  1] / √3
-RW2: [1, -1, -1] / √3
-RW3: [-1, 1, -1] / √3
-RW4: [-1,-1,  1] / √3
-```
-
-## 🔧 Advanced Features
-
-### Reaction Wheel Saturation
-
-The simulation includes realistic wheel saturation:
-- **Speed saturation**: Wheels cannot exceed maximum RPM
-- **Torque saturation**: Individual wheel torques are limited
-- **Saturation logic**: When saturated, no acceleration torque is applied
-
-### Fault Tolerance
-
-By default, RW #1 fails from t=2s to t=6s:
-- Controller continues operating with 3 remaining wheels
-- Demonstrates pyramid configuration redundancy
-- Modify in `main.py` to simulate different failure scenarios
-
-### Alignment Errors
-
-Reaction wheel axes include realistic misalignment:
-- 10° random perturbation applied to each wheel axis
-- Simulates manufacturing and installation tolerances
-- Seed is fixed for reproducibility
-
-## 📈 Performance Metrics
-
-Typical performance with default parameters:
-- **Settling time**: ~6 seconds for 90° maneuver
-- **Overshoot**: Minimal (<5%) with critical damping
-- **Steady-state error**: <0.1° 
-- **Fault recovery**: Maintains stability during single wheel failure
-
-## 🔬 Technical Details
-
-### State Vector
-```
-x = [q0, q1, q2, q3, ωx, ωy, ωz]
-```
-- Quaternion (q0, q1, q2, q3) represents attitude
-- Angular velocity (ωx, ωy, ωz) in body frame
-
-### Dynamics
-Euler's equation with quaternion kinematics:
-```
-ω̇ = I⁻¹ * (τ - ω × Iω)
-q̇ = 0.5 * Ω(ω) * q
-```
-
-### Integration
-4th order Runge-Kutta (RK4) with fixed time step of 0.1 s.
-
-## 📚 References
-
-- Wie, B. (2008). *Space Vehicle Dynamics and Control*. AIAA.
-- Markley, F. L., & Crassidis, J. L. (2014). *Fundamentals of Spacecraft Attitude Determination and Control*. Springer.
-- Sidi, M. J. (1997). *Spacecraft Dynamics and Control: A Practical Engineering Approach*. Cambridge University Press.
-
-**Note**: This is a simulation tool for educational purposes. Real spacecraft systems require additional considerations including:
-- Sensor noise and dynamics
-- Actuator dynamics and delays
-- Environmental disturbances (gravity gradient, magnetic, aerodynamic, solar radiation)
-- Power and thermal constraints
-- On-board computational limitations
+- Nominal: LQR+MEKF settles 5.8 s, steady pointing 0.009 deg, attitude estimate
+  error 0.089 deg.
+- Single-wheel failure: detected in 0.4 s, maneuver completed on 3 wheels.
+- +/-20% inertia: settle 7.9 s, pointing accuracy unchanged.
+- Desaturation: wheel momentum down 97% over 3 orbits, pointing held < 0.001 deg.

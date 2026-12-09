@@ -1,0 +1,12 @@
+\begin{tabular}{llrrrrrr}
+\toprule
+Scenario & Design & $t_s$ [s] & SS err [deg] & peak $\omega_w$ [rad/s] & peak $\tau_w$ [mN$\cdot$m] & peak $H_w$ [mN$\cdot$m$\cdot$s] & est err [deg] \\
+\midrule
+Nominal slew & Baseline (cascaded) & 6.10 & 0.000 & 194.9 & 0.230 & 0.896 & -- \\
+Nominal slew & Proposed (LQR+MEKF) & 5.80 & 0.009 & 185.7 & 0.230 & 0.793 & 0.089 \\
+Single-wheel failure & Baseline (cascaded) & 7.30 & 0.000 & 228.8 & 0.230 & 0.779 & -- \\
+Single-wheel failure & Proposed (LQR+MEKF) & 9.00 & 0.009 & 253.9 & 0.230 & 0.689 & 0.086 \\
++20\% inertia & Baseline (cascaded) & 7.20 & 0.000 & 219.8 & 0.230 & 1.007 & -- \\
++20\% inertia & Proposed (LQR+MEKF) & 7.90 & 0.009 & 210.6 & 0.230 & 0.899 & 0.086 \\
+\bottomrule
+\end{tabular}
