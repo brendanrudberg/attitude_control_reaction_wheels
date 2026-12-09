@@ -191,6 +191,9 @@ def build_params(controller=None, estimator=None, wheels=None, desat=None,
         mtq_dipole_max=MTQ_DIPOLE_MAX, desat_gain=DESAT_GAIN,
         b_field_mag=B_FIELD_MAG, orbit_alt=ORBIT_ALT,
         failure_enabled=False, seed=0,
+        # fault tolerance: FDIR reallocates onto healthy wheels; torque_margin
+        # derates wheels while all four are healthy to keep failover headroom
+        fdir=(controller == "lqr"), torque_margin=1.0,
         # plant bookkeeping: baseline reproduces the original repo exactly
         plant=("baseline" if controller == "baseline" else "fixed"),
         align_err=(controller == "baseline"),

@@ -40,12 +40,12 @@
       "Single-wheel failure",
       "Proposed (LQR+MEKF)",
       {
-        "settle_s": 15.2,
-        "ss_err_deg": 0.009141614403661392,
-        "peak_wheel_rads": 214.8222357419192,
+        "settle_s": 9.0,
+        "ss_err_deg": 0.008531755663156006,
+        "peak_wheel_rads": 253.89322389339554,
         "peak_tau_mNm": 0.23000000000000004,
-        "peak_Hw_mNms": 0.6577825567595803,
-        "est_err_deg": 0.08460925927467296
+        "peak_Hw_mNms": 0.6885257814456278,
+        "est_err_deg": 0.08640897966807487
       }
     ],
     [
@@ -105,6 +105,10 @@
     "estimator": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\estimator.pdf",
     "overview_failure": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_failure.pdf",
     "desat": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\desat.pdf"
+  },
+  "fdir": {
+    "detect_time_s": 0.40000000000000013,
+    "n_live_end": 3
   },
   "req_point_deg": 0.1
 }

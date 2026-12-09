@@ -89,6 +89,12 @@ def main():
             figs["estimator"] = plotting.plot_estimator(Hp, "estimator.pdf")
         if name == "Single-wheel failure":
             figs["overview_failure"] = plotting.plot_overview(Hp, "overview_failure.pdf")
+            nlive = np.array(Hp["n_live"])
+            det = np.argmax(nlive < 4) if (nlive < 4).any() else -1
+            fdir_info = dict(
+                detect_time_s=float(Hp["t"][det] - Hp["params"]["t_failure"]) if det >= 0 else None,
+                n_live_end=int(nlive[-1]),
+            )
 
     # truth-fed vs estimate-fed (proposed controller only, nominal)
     Ht, _ = run(dict(controller="lqr", estimator="truth", wheels="cw0017"))
@@ -158,7 +164,7 @@ def main():
     numbers = dict(
         rows=[(n, d, m) for n, d, m in rows],
         truth_fed=tf, est_fed=ef, desat=desat, figs=figs,
-        req_point_deg=REQ_POINT_DEG,
+        fdir=fdir_info, req_point_deg=REQ_POINT_DEG,
     )
     with open(os.path.join(OUT, "numbers.json"), "w") as f:
         json.dump(numbers, f, indent=2)

@@ -59,11 +59,18 @@ def run_sim(p):
 
     qd_cmd = quat_norm(euler_to_quat(p["roll"], p["pitch"], p["yaw"]))
 
+    # Fault detection and torque-margin config (fixed plant only).
+    fdir = p.get("fdir", False)
+    margin = p.get("torque_margin", 1.0)      # derate each wheel while all 4 are healthy
+    live = np.array([True, True, True, True])
+    fault_count = np.zeros(4, dtype=int)
+    dw_thresh = 0.1 * TAU_MAX / J_RW * dt      # "significant command" threshold on wheel accel
+
     H = {k: [] for k in (
         "t", "state", "qd", "w_rw", "tau_rw", "tau_body", "tau_sum",
         "H_total", "H_mag", "Hw_mag", "q_err", "mode", "tau_cmd",
         "q_est", "w_est", "bias_est", "att_err_est", "P_diag", "B_body",
-        "m_dipole", "err_angle",
+        "m_dipole", "err_angle", "n_live",
     )}
 
     for k in range(N):
@@ -106,16 +113,38 @@ def run_sim(p):
         if plant == "baseline":
             tau_rw_cmd = np.clip(RW_axis_pinv @ tau_cmd, -TAU_MAX, TAU_MAX)
         else:
-            # Wheels react against the body: body torque u => motor torque -pinv@u.
-            tau_rw_cmd = -RW_axis_pinv @ tau_cmd
+            # Allocate only over wheels believed healthy (3 pyramid wheels still
+            # span 3-axis control); wheels react against the body (motor -pinv@u).
+            Lidx = np.where(live)[0]
+            pinv_L = np.linalg.pinv(RW_axis[:, Lidx])
+            tau_rw_cmd = np.zeros(4)
+            tau_rw_cmd[Lidx] = -pinv_L @ tau_cmd
+            # Derate while all four are healthy to keep failover headroom; use
+            # full torque on the survivors once a fault is isolated.
+            lim = TAU_MAX * margin if live.all() else TAU_MAX
             m = np.max(np.abs(tau_rw_cmd))
-            if m > TAU_MAX:
-                tau_rw_cmd = tau_rw_cmd * (TAU_MAX / m)
+            if m > lim:
+                tau_rw_cmd = tau_rw_cmd * (lim / m)
 
         failure = (p.get("failure_enabled", False)
                    and p["t_failure"] <= t_now <= p["t_failure"] + p["failure_duration"])
+        w_rw_prev = w_rw.copy()
         w_rw, tau_rw_actual = update_reaction_wheels(
             w_rw, tau_rw_cmd, J_RW, W_RW_MAX, dt, failure)
+
+        # --- fault detection: wheel commanded to accelerate but speed did not move ---
+        if fdir:
+            expected_dw = tau_rw_cmd / J_RW * dt
+            actual_dw = w_rw - w_rw_prev
+            for i in range(4):
+                saturated = abs(w_rw_prev[i]) > 0.95 * W_RW_MAX
+                if live[i] and not saturated and abs(expected_dw[i]) > dw_thresh \
+                        and abs(actual_dw[i]) < 0.3 * abs(expected_dw[i]):
+                    fault_count[i] += 1
+                else:
+                    fault_count[i] = 0
+                if fault_count[i] >= 5:
+                    live[i] = False
 
         # --- body torque applied + external (desat) torque ---
         if plant == "baseline":
@@ -172,6 +201,7 @@ def run_sim(p):
         H["P_diag"].append(P_diag)
         H["B_body"].append(B_body.copy())
         H["m_dipole"].append(m_dipole.copy())
+        H["n_live"].append(int(live.sum()))
 
     for key in H:
         H[key] = np.array(H[key])
