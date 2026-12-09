@@ -92,7 +92,7 @@ ECLIPSE_FRAC = 0.35                  # fraction of orbit in eclipse (sun sensor 
 # Magnetorquer (bonus desaturation) [ASSUMED / FINDINGS]
 # =========================================================
 MTQ_DIPOLE_MAX = 0.2                 # max magnetic dipole per axis [A.m^2]  [ASSUMED]
-DESAT_GAIN     = 1.0e-4              # cross-product control gain k
+DESAT_GAIN     = 5.0e-4              # cross-product control gain k [1/s] [ASSUMED]
 B_FIELD_MAG    = 3.0e-5             # geomagnetic field magnitude in LEO [T] [ASSUMED]
 
 # =========================================================
@@ -174,12 +174,15 @@ def build_params(controller=None, estimator=None, wheels=None, desat=None,
         controller=controller, estimator=estimator, wheels=wheels,
         desat=desat, inertia=inertia,
         I=I_mat, I_inv=np.linalg.inv(I_mat),
+        I_true=I_mat.copy(), I_true_inv=np.linalg.inv(I_mat),
         J_RW=j_rw, TAU_MAX=tau_max, W_RW_MAX=w_rw_max,
         RW_AXES=RW_AXES,
         dt=DT, t_total=t_total, t_command=T_COMMAND,
         t_failure=t_failure, failure_duration=failure_duration,
         roll=ROLL_DESIRED, pitch=PITCH_DESIRED, yaw=YAW_DESIRED,
         T_settle=T_SETTLE, zeta=ZETA,
+        # LQR tuning knobs (Bryson normalizers / control weights)
+        rho_slew=0.1, theta_slew=1.2, rho_fine=1.0, theta_fine=0.02, theta_int=0.05,
         # sensors
         gyro_arw=GYRO_ARW, gyro_rrw=GYRO_RRW, gyro_bias0=GYRO_BIAS0,
         sun_noise=SUN_NOISE, mag_noise=MAG_NOISE, sun_rate=SUN_RATE,
@@ -193,9 +196,10 @@ def build_params(controller=None, estimator=None, wheels=None, desat=None,
         align_err=(controller == "baseline"),
     )
     p.update(overrides)
-    # Allow a scalar inertia_scale override for the +/-20% robustness case.
+    # +/-20% inertia robustness: perturb the TRUE plant inertia only; the
+    # controller keeps its nominal model, so this is a real model mismatch.
     if "inertia_scale" in overrides:
         s = overrides["inertia_scale"]
-        p["I"] = I_mat * s
-        p["I_inv"] = np.linalg.inv(p["I"])
+        p["I_true"] = I_mat * s
+        p["I_true_inv"] = np.linalg.inv(p["I_true"])
     return p

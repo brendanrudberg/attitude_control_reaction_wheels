@@ -1,0 +1,110 @@
+{
+  "rows": [
+    [
+      "Nominal slew",
+      "Baseline (cascaded)",
+      {
+        "settle_s": 6.1000000000000005,
+        "ss_err_deg": 4.409974119790395e-14,
+        "peak_wheel_rads": 194.85655730455096,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 0.8963661109449144,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "Nominal slew",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 5.800000000000001,
+        "ss_err_deg": 0.008585406393819632,
+        "peak_wheel_rads": 185.73520238280074,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.7927046951112054,
+        "est_err_deg": 0.08893229601704764
+      }
+    ],
+    [
+      "Single-wheel failure",
+      "Baseline (cascaded)",
+      {
+        "settle_s": 7.300000000000001,
+        "ss_err_deg": 4.4262073086119205e-13,
+        "peak_wheel_rads": 228.76970937671857,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 0.7786328271710813,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "Single-wheel failure",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 15.2,
+        "ss_err_deg": 0.009141614403661392,
+        "peak_wheel_rads": 214.8222357419192,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.6577825567595803,
+        "est_err_deg": 0.08460925927467296
+      }
+    ],
+    [
+      "+20\\% inertia",
+      "Baseline (cascaded)",
+      {
+        "settle_s": 7.200000000000001,
+        "ss_err_deg": 5.523209720951784e-14,
+        "peak_wheel_rads": 219.84884320827948,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 1.0073736297762705,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "+20\\% inertia",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 7.9,
+        "ss_err_deg": 0.00885981426737004,
+        "peak_wheel_rads": 210.56429620219404,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.8985372364177108,
+        "est_err_deg": 0.08563875018420913
+      }
+    ]
+  ],
+  "truth_fed": {
+    "settle_s": 5.800000000000001,
+    "ss_err_deg": 6.997392995131701e-10,
+    "peak_wheel_rads": 186.59101348808827,
+    "peak_tau_mNm": 0.23000000000000004,
+    "peak_Hw_mNms": 0.7901165518719334,
+    "est_err_deg": null
+  },
+  "est_fed": {
+    "settle_s": 5.800000000000001,
+    "ss_err_deg": 0.008585406393819632,
+    "peak_wheel_rads": 185.73520238280074,
+    "peak_tau_mNm": 0.23000000000000004,
+    "peak_Hw_mNms": 0.7927046951112054,
+    "est_err_deg": 0.08893229601704764
+  },
+  "desat": {
+    "Hw_start_mNms": 0.9664549825862755,
+    "Hw_end_mNms": 0.032520482507740756,
+    "drop_pct": 96.63507529127591,
+    "peak_pt_deg": 0.0008214960956874311,
+    "peak_dipole": 0.014695038227466883,
+    "n_orbits": 3.0
+  },
+  "figs": {
+    "overview_baseline": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_baseline.pdf",
+    "overview_proposed": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_proposed.pdf",
+    "momentum_baseline": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\momentum_baseline.pdf",
+    "pointing_modes": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\pointing_modes.pdf",
+    "estimator": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\estimator.pdf",
+    "overview_failure": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_failure.pdf",
+    "desat": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\desat.pdf"
+  },
+  "req_point_deg": 0.1
+}

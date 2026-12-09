@@ -108,7 +108,11 @@ class TwoModeLQR:
             self.mode = 0
 
         if self.mode == 1:
-            self.z = self.z + a * dt
+            # anti-windup: only integrate when the feedback command is unsaturated
+            u_fb = -(self.K_fine[:, :3] @ a + self.K_fine[:, 3:6] @ omega
+                     + self.K_fine[:, 6:] @ self.z)
+            if np.max(np.abs(u_fb)) < self.u_max:
+                self.z = self.z + a * dt
             x = np.hstack([a, omega, self.z])
             u = -self.K_fine @ x
         else:

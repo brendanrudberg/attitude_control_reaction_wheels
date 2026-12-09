@@ -20,7 +20,9 @@ def run_sim(p):
     N = int(p["t_total"] / dt)
     t = np.arange(N) * dt
 
-    I, I_inv = p["I"], p["I_inv"]
+    I, I_inv = p["I"], p["I_inv"]                      # controller model (nominal)
+    I_plant = p.get("I_true", I)                       # true plant inertia
+    I_plant_inv = p.get("I_true_inv", I_inv)
     J_RW, TAU_MAX, W_RW_MAX = p["J_RW"], p["TAU_MAX"], p["W_RW_MAX"]
     RW_AXES = p["RW_AXES"]
     RW_axis = RW_AXES.T                      # 3x4 body<-wheel
@@ -52,7 +54,7 @@ def run_sim(p):
 
     state = np.zeros(7)
     state[0] = 1.0
-    w_rw = np.zeros(4)
+    w_rw = np.array(p.get("w_rw0", np.zeros(4)), dtype=float)
     gyro_bias = np.array(p["gyro_bias0"], dtype=float)
 
     qd_cmd = quat_norm(euler_to_quat(p["roll"], p["pitch"], p["yaw"]))
@@ -130,14 +132,14 @@ def run_sim(p):
             tau_mag, B_body, m_dipole = desat_fn.torque(q_true, w_rw, t_now)
 
         tau_total = tau_body + tau_mag
-        state = rk4(state, tau_total, dt, I_inv, I, h_w_gyro)
+        state = rk4(state, tau_total, dt, I_plant_inv, I_plant, h_w_gyro)
         state[:4] = quat_norm(state[:4])
 
         # --- gyro bias random walk propagation (truth) ---
         gyro_bias = gyro_bias + p["gyro_rrw"] * np.sqrt(dt) * rng.standard_normal(3)
 
         # --- momentum bookkeeping ---
-        H_tot = I @ w_true + RW_axis @ (J_RW * w_rw)
+        H_tot = I_plant @ w_true + RW_axis @ (J_RW * w_rw)
         Hw = RW_axis @ (J_RW * w_rw)
         tau_sum = tau_body + RW_axis @ tau_rw_actual
 
