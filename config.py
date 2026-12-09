@@ -165,14 +165,19 @@ def build_params(controller=None, estimator=None, wheels=None, desat=None,
 
     w_rw_max = rpm_max * 2*np.pi/60.0
 
+    # Realistic CW0017 wheels have ~30x less torque, so slews take much longer.
+    t_total = T_TOTAL if wheels == "baseline" else 60.0
+    t_failure = T_FAILURE if wheels == "baseline" else 10.0
+    failure_duration = FAILURE_DURATION if wheels == "baseline" else 20.0
+
     p = dict(
         controller=controller, estimator=estimator, wheels=wheels,
         desat=desat, inertia=inertia,
         I=I_mat, I_inv=np.linalg.inv(I_mat),
         J_RW=j_rw, TAU_MAX=tau_max, W_RW_MAX=w_rw_max,
         RW_AXES=RW_AXES,
-        dt=DT, t_total=T_TOTAL, t_command=T_COMMAND,
-        t_failure=T_FAILURE, failure_duration=FAILURE_DURATION,
+        dt=DT, t_total=t_total, t_command=T_COMMAND,
+        t_failure=t_failure, failure_duration=failure_duration,
         roll=ROLL_DESIRED, pitch=PITCH_DESIRED, yaw=YAW_DESIRED,
         T_settle=T_SETTLE, zeta=ZETA,
         # sensors
