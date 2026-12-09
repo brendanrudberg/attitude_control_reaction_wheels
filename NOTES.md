@@ -47,8 +47,12 @@ PDR report. Written for the author, to defend or revisit before submission.
 - R1–R4 numeric thresholds (0.1 deg accuracy, 0.01 deg/s stability, 90 deg in
   60 s slew, 0.1 deg knowledge) are **engineering-derived** from an Earth-
   observation imaging argument, not read from a requirements document. They are
-  defensible but not cited. R2 (jitter) in particular is asserted, not verified
-  against a payload spec.
+  defensible but not cited. R2 (jitter) threshold is asserted, not verified
+  against a payload spec. As measured (Pass 2): steady body rate is ~0 truth-fed
+  but 0.030 deg/s on the MEKF estimate, which FAILS the 0.01 deg/s R2 target.
+  Cause: controller uses the raw bias-corrected gyro rate, so gyro ARW passes
+  through the fine-mode rate gain. Documented as an open item with a rate-prefilter
+  fix (report abstract, Results, Risks, Conclusion); not fixed in code this pass.
 - The 2.0 kg 1U mass limit is the standard CubeSat Design Specification value but
   that document is not in `documents/`, so it is a `\todo`.
 

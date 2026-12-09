@@ -50,10 +50,13 @@ steady-state pointing to \SI{0.009}{\degree}, estimates attitude to
 (detected in \SI{0.4}{\second}, maneuver completed on three wheels), and dumps
 \SI{97}{\percent} of stored wheel momentum over three orbits while holding
 pointing. All four reaction wheels, sensors, and magnetorquers fit within the
-1U mass budget. \textbf{The design is feasible and meets the derived
-Earth-observation requirements; we recommend proceeding to CDR with funding},
-subject to closing the hardware-datasheet items listed in
-Section~\ref{sec:risks}.
+1U mass budget. The design meets the derived Earth-observation requirements with
+one exception: on the estimate the steady body rate is \SI{0.03}{\degree\per\second}
+against the \SI{0.01}{\degree\per\second} stability target (R2), because the
+controller acts on the raw gyro rate; truth-fed jitter is negligible and a rate
+prefilter closes the gap. \textbf{The design is feasible and we recommend
+proceeding to CDR with funding}, subject to that prefilter and the
+hardware-datasheet items in Section~\ref{sec:risks}.
 \end{abstract}
 
 \paragraph{Reading guide (success criteria).} The three PDR success criteria map
@@ -135,6 +138,8 @@ performance and robustness. We define the following metrics, all computed by
   enter and remain within \SI{2}{\percent} of the commanded slew magnitude.
 \item[Steady-state pointing error] mean error angle over the final
   \SI{5}{\second} of the run (R1).
+\item[Pointing stability (jitter)] mean body-rate magnitude over the final
+  \SI{5}{\second} (R2).
 \item[Peak wheel speed / torque / momentum] actuator usage and margin against
   saturation (R5); lower peak speed at equal slew time is strictly better.
 \item[Estimation error] angle between the estimated and true attitude, and the
@@ -433,7 +438,9 @@ the $\pm3\sigma$ envelope from $P$. The attitude error converges from
 standard deviation matches the filter's $\sigma$ per axis (for example
 \SI{0.016}{\degree} vs.\ \SI{0.011}{\degree} on the least-observed axis), with a
 sub-\SI{0.1}{\degree} steady bias on the axes seen only through the noisier
-magnetometer. The filter is consistent and meets R4.
+magnetometer. The estimate meets R4; the magnetometer-axis bias is not captured
+by the zero-mean covariance, so the $3\sigma$ bound is slightly optimistic on
+those axes.
 
 \begin{figure}[htbp]
 \centering
@@ -511,13 +518,20 @@ maneuver still completes.}
 Table~\ref{tab:truth} isolates the effect of replacing true-state feedback with
 the MEKF. Settling time is unchanged (\SI{5.8}{\second}) and steady-state
 pointing degrades only from essentially zero to \SI{0.009}{\degree}, still an
-order of magnitude inside R1. The closed loop therefore meets requirements on the
-estimate alone.
+order of magnitude inside R1. The cost shows up in jitter: the steady body rate
+rises from negligible (truth-fed) to \SI{0.03}{\degree\per\second} on the
+estimate, above the \SI{0.01}{\degree\per\second} R2 target. The controller uses
+the bias-corrected gyro rate directly, so gyro angle random walk passes through
+the fine-mode rate gain to the wheels. A low-pass prefilter on the rate, or a
+lower fine-mode rate weight, recovers R2; this is carried as an open item
+(Section~\ref{sec:risks}). Every other requirement is met on the estimate alone.
 
 \begin{table}[htbp]
 \centering
 \caption{Proposed controller fed by true state vs by the MEKF estimate (nominal
-slew). Notice the negligible performance cost of running on estimated state.}
+slew). Settling and pointing accuracy are essentially unchanged, but running on
+the estimate raises the steady body rate to \SI{0.03}{\degree\per\second}, above
+the \SI{0.01}{\degree\per\second} R2 target.}
 \label{tab:truth}
 \small
 \input{figures/tab_truth.tex}
@@ -572,6 +586,11 @@ during magnetorquer desaturation. Notice the steady decay as the field rotates.}
 \item \textbf{Two-wheel failure.} Three wheels retain full control; two leave
   only two-axis control. A momentum-bias or magnetorquer-assisted degraded mode
   should be studied.
+\item \textbf{Pointing stability on estimated state (R2).} The controller feeds
+  on the bias-corrected gyro rate, so angle random walk produces a steady body
+  rate of about \SI{0.03}{\degree\per\second}, above the \SI{0.01}{\degree\per\second}
+  target; truth-fed jitter is negligible. A low-pass prefilter on the rate signal,
+  or a lower fine-mode rate weight, should recover R2 and must be closed before CDR.
 \item \textbf{Disturbances.} Gravity-gradient, aerodynamic, and solar-pressure
   torques were not modeled; they set the true desaturation cadence and the fine
   pointing floor.
@@ -584,16 +603,19 @@ during magnetorquer desaturation. Notice the steady decay as the field rotates.}
 \section{Conclusion and funding recommendation}
 \label{sec:conclusion}
 
-The proposed ADCS software meets the derived Earth-observation requirements: it
-slews \SI{95}{\degree} in under \SI{6}{\second}, holds pointing to
-\SI{0.009}{\degree} on estimated state, knows its attitude to
+The proposed ADCS software meets the derived Earth-observation requirements with
+one open item: it slews \SI{95}{\degree} in under \SI{6}{\second}, holds pointing
+to \SI{0.009}{\degree} on estimated state, knows its attitude to
 \SI{0.089}{\degree}, tolerates a single wheel failure autonomously, is
 insensitive to $\pm\SI{20}{\percent}$ inertia error, and unloads its wheels with
-magnetorquers while holding pointing. It corrects every physical and algorithmic
-deficiency of the baseline and adds estimation and fault tolerance the baseline
-lacks. \textbf{We recommend funding the program through CDR}, with the
-hardware-datasheet and disturbance-modeling items in Section~\ref{sec:risks}
-tracked as entry criteria.
+magnetorquers while holding pointing. The one requirement not yet met on
+estimated state is pointing stability (R2): steady jitter is
+\SI{0.03}{\degree\per\second} against a \SI{0.01}{\degree\per\second} target, with
+an identified rate-prefilter fix. The design corrects every physical and
+algorithmic deficiency of the baseline and adds estimation and fault tolerance the
+baseline lacks. \textbf{We recommend funding the program through CDR}, with the R2
+prefilter, hardware-datasheet, and disturbance-modeling items in
+Section~\ref{sec:risks} tracked as entry criteria.
 
 %======================================================================
 \appendix

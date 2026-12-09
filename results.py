@@ -31,9 +31,11 @@ def metrics(H, has_est):
             break
     tail = t > (t[-1] - 5.0)
     ss = float(np.mean(err[tail]))
+    rate = np.rad2deg(np.linalg.norm(H["state"][:, 4:], axis=1))   # body rate [deg/s]
     m = dict(
         settle_s=float(settle),
         ss_err_deg=ss,
+        jitter_deg_s=float(np.mean(rate[tail])),   # steady-state body rate (R2)
         peak_wheel_rads=float(np.max(np.abs(H["w_rw"]))),
         peak_tau_mNm=float(np.max(np.abs(H["tau_rw"])) * 1e3),
         peak_Hw_mNms=float(np.max(H["Hw_mag"]) * 1e3),
@@ -136,10 +138,10 @@ def main():
     main_tab += ["\\bottomrule", "\\end{tabular}"]
     write("tab_main.tex", main_tab)
 
-    truth_tab = ["\\begin{tabular}{lrrr}", "\\toprule",
-                 "Feedback & $t_s$ [s] & SS err [deg] & est err [deg] \\\\", "\\midrule",
-                 f"True state & {fmt(tf['settle_s'])} & {fmt(tf['ss_err_deg'],3)} & -- \\\\",
-                 f"MEKF estimate & {fmt(ef['settle_s'])} & {fmt(ef['ss_err_deg'],3)} & {fmt(ef['est_err_deg'],3)} \\\\",
+    truth_tab = ["\\begin{tabular}{lrrrr}", "\\toprule",
+                 "Feedback & $t_s$ [s] & SS err [deg] & jitter [deg/s] & est err [deg] \\\\", "\\midrule",
+                 f"True state & {fmt(tf['settle_s'])} & {fmt(tf['ss_err_deg'],3)} & {fmt(tf['jitter_deg_s'],3)} & -- \\\\",
+                 f"MEKF estimate & {fmt(ef['settle_s'])} & {fmt(ef['ss_err_deg'],3)} & {fmt(ef['jitter_deg_s'],3)} & {fmt(ef['est_err_deg'],3)} \\\\",
                  "\\bottomrule", "\\end{tabular}"]
     write("tab_truth.tex", truth_tab)
 
