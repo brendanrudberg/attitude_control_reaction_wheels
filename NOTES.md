@@ -135,7 +135,7 @@ PDR report. Written for the author, to defend or revisit before submission.
 - The "run all wheels at half torque initially" idea is implemented as
   `torque_margin` but **turned off** in the flight config. Reason: with FDIR
   reallocation active it gives no failover benefit, and a 0.5 derate doubled the
-  nominal slew time (5.8 -> 10.4 s). Kept as an option, not a recommendation.
+  nominal slew time (5.8 -> 10.5 s). Kept as an option, not a recommendation.
 - The controller does not know which wheel failed a priori; detection is
   closed-loop from wheel tachometer behavior. This is realistic but means a brief
   (0.4 s) degraded transient before reconfiguration.
