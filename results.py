@@ -122,7 +122,7 @@ def main():
         n_orbits=float(pd["t_total"]/5671.0),
     )
 
-    # ---- write LaTeX table bodies (one tabular per file, \input-able) ----
+    # write LaTeX table bodies (one tabular per file, \input-able)
     def write(fn, lines):
         with open(os.path.join(OUT, fn), "w") as f:
             f.write("\n".join(lines))
@@ -163,16 +163,16 @@ def main():
     with open(os.path.join(OUT, "numbers.json"), "w") as f:
         json.dump(numbers, f, indent=2)
 
-    # ---- console summary ----
-    print("\n=== MAIN COMPARISON ===")
+    # console summary
+    print("\nMain comparison")
     for name, design, m in rows:
         print(f"{name:22s} {design:20s} ts={fmt(m['settle_s']):>6} ssErr={fmt(m['ss_err_deg'],3):>7} "
               f"peakW={fmt(m['peak_wheel_rads'],1):>7} peakTau={fmt(m['peak_tau_mNm'],3):>7} "
               f"estErr={fmt(m['est_err_deg'],3)}")
-    print("\n=== TRUTH vs ESTIMATE (proposed, nominal) ===")
+    print("\nTruth vs estimate (proposed, nominal)")
     print("truth   ", tf)
     print("estimate", ef)
-    print("\n=== DESAT ===")
+    print("\nDesaturation")
     print(desat)
     print("\nfigures:", list(figs.values()))
 

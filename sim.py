@@ -79,7 +79,7 @@ def run_sim(p):
 
         q_true, w_true = state[:4], state[4:]
 
-        # --- sensing / estimation ---
+        # sensing and estimation
         if est is not None:
             meas = sensors.measure(q_true, w_true, gyro_bias, t_now)
             gyro = meas["gyro"]
@@ -98,7 +98,7 @@ def run_sim(p):
             q_err = -q_err
         err_angle = 2.0 * np.arctan2(np.linalg.norm(q_err[1:]), q_err[0])
 
-        # --- control ---
+        # control
         h_w_body = RW_axis @ (J_RW * w_rw)
         if lqr is not None:
             tau_cmd, mode = lqr.control(q_err, w_hat, h_w_body, I, dt)
@@ -109,7 +109,7 @@ def run_sim(p):
             )
             mode = 0
 
-        # --- map body torque command to wheel torques ---
+        # map body torque command to wheel torques
         if plant == "baseline":
             tau_rw_cmd = np.clip(RW_axis_pinv @ tau_cmd, -TAU_MAX, TAU_MAX)
         else:
@@ -132,7 +132,7 @@ def run_sim(p):
         w_rw, tau_rw_actual = update_reaction_wheels(
             w_rw, tau_rw_cmd, J_RW, W_RW_MAX, dt, failure)
 
-        # --- fault detection: wheel commanded to accelerate but speed did not move ---
+        # fault detection: wheel commanded to accelerate but speed did not move
         if fdir:
             expected_dw = tau_rw_cmd / J_RW * dt
             actual_dw = w_rw - w_rw_prev
@@ -146,7 +146,7 @@ def run_sim(p):
                 if fault_count[i] >= 5:
                     live[i] = False
 
-        # --- body torque applied + external (desat) torque ---
+        # body torque applied plus external (desat) torque
         if plant == "baseline":
             tau_body = RW_axis_dyn @ tau_rw_actual
             h_w_gyro = None
@@ -164,10 +164,10 @@ def run_sim(p):
         state = rk4(state, tau_total, dt, I_plant_inv, I_plant, h_w_gyro)
         state[:4] = quat_norm(state[:4])
 
-        # --- gyro bias random walk propagation (truth) ---
+        # gyro bias random walk propagation (truth)
         gyro_bias = gyro_bias + p["gyro_rrw"] * np.sqrt(dt) * rng.standard_normal(3)
 
-        # --- momentum bookkeeping ---
+        # momentum bookkeeping
         H_tot = I_plant @ w_true + RW_axis @ (J_RW * w_rw)
         Hw = RW_axis @ (J_RW * w_rw)
         tau_sum = tau_body + RW_axis @ tau_rw_actual

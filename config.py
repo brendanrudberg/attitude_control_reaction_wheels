@@ -1,41 +1,27 @@
 """
 Configuration for the CubeSat ADCS simulation.
 
-All tunable parameters live here. The simulation itself consumes a flat
-``params`` dict built by ``build_params()`` from the flags below, so the
-baseline behaviour is reproduced exactly when every flag is left at its
-baseline value.
+All tunable parameters live here. run_sim consumes a flat params dict built by
+build_params() from the flags below, so the baseline behaviour is reproduced
+exactly when every flag is left at its baseline value.
 
-Flags
------
-CONTROLLER : "baseline" | "lqr"
-ESTIMATOR  : "truth"    | "mekf"
-WHEELS     : "baseline" | "cw0017"
-DESAT      : False       | True
-INERTIA    : "uniform"  | "nonuniform"
+Flags: CONTROLLER (baseline|lqr), ESTIMATOR (truth|mekf), WHEELS (baseline|
+cw0017), DESAT (False|True), INERTIA (uniform|nonuniform).
 
-Source notes
-------------
-No reaction-wheel or magnetorquer datasheet is present in documents/, so the
-CW0017 and magnetorquer numbers come from the project findings and are marked
-[FINDINGS] / [ASSUMED]. Sensor-noise magnitudes are typical CubeSat-class
-values [ASSUMED]; the ADCS textbook in documents/ is the general reference for
-model structure. Nothing here cites a datasheet number that is not in the repo.
+No reaction-wheel or magnetorquer datasheet is in documents/, so the CW0017 and
+magnetorquer numbers come from the project findings and are marked [FINDINGS] /
+[ASSUMED]. Sensor-noise magnitudes are typical CubeSat-class values [ASSUMED].
 """
 import numpy as np
 
-# =========================================================
 # Top-level flags
-# =========================================================
 CONTROLLER = "baseline"   # "baseline" | "lqr"
 ESTIMATOR  = "truth"      # "truth"    | "mekf"
 WHEELS     = "baseline"   # "baseline" | "cw0017"
 DESAT      = False        # False      | True
 INERTIA    = "uniform"    # "uniform"  | "nonuniform"
 
-# =========================================================
 # Baseline spacecraft (original repo values, do not change)
-# =========================================================
 M_TOTAL = 2.6           # total CubeSat mass [kg]
 M_RW    = 0.13          # reaction wheel mass [kg]
 SIDE    = 0.1           # CubeSat side length [m]
@@ -46,10 +32,8 @@ J_RW_BASELINE = 0.5 * M_RW * (0.02**2)   # baseline rotor inertia, 0.02 m radius
 TAU_MAX_BASELINE = 0.007          # max torque per wheel [N.m]  (baseline)
 RPM_MAX_BASELINE = 8000.0         # max wheel speed [RPM]       (baseline)
 
-# =========================================================
 # Realistic 1U case: CubeSpace CW0017 reaction wheel
 # [FINDINGS] no datasheet in documents/; values from project findings
-# =========================================================
 M_RW_CW0017   = 0.060             # wheel mass [kg]                 [FINDINGS]
 TAU_MAX_CW0017 = 0.00023          # max torque per wheel [N.m]      [FINDINGS]
 H_RATED_CW0017 = 0.00177          # rated angular momentum [N.m.s]  [FINDINGS]
@@ -59,44 +43,32 @@ J_RW_CW0017 = H_RATED_CW0017 / (RPM_MAX_CW0017 * 2*np.pi/60)   # [kg.m^2]
 
 M_TOTAL_1U = 1.3                  # realistic 1U wet mass [kg]  (<2.0 kg limit) [FINDINGS]
 
-# =========================================================
-# Reaction wheel pyramid configuration
-# =========================================================
+# Reaction wheel pyramid axes (4x3), normalized
 RW_AXES = np.array([[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]], dtype=float)
 RW_AXES = np.array([v/np.linalg.norm(v) for v in RW_AXES])
 
-# =========================================================
 # Controller (baseline cascaded)
-# =========================================================
 T_SETTLE = 6.0
 ZETA     = 0.707
 
-# =========================================================
-# Sensors (all noise params in one place) [ASSUMED, CubeSat-class]
-# =========================================================
+# Sensors (noise params in one place) [ASSUMED, CubeSat-class]
 GYRO_ARW   = np.deg2rad(0.15)/60.0   # angle random walk [rad/s/sqrt(Hz)]  (0.15 deg/sqrt(hr))
 GYRO_RRW   = np.deg2rad(0.3)/3600.0  # rate random walk (bias instab.) [rad/s^2/sqrt(Hz)]
 GYRO_BIAS0 = np.deg2rad(np.array([0.5,-0.4,0.3]))  # initial gyro bias [rad/s]
 SUN_NOISE  = np.deg2rad(0.1)         # sun-sensor measurement noise [rad]
 MAG_NOISE  = np.deg2rad(1.0)         # magnetometer measurement noise [rad]
 
-# =========================================================
 # Magnetorquer (bonus desaturation) [ASSUMED / FINDINGS]
-# =========================================================
 MTQ_DIPOLE_MAX = 0.2                 # max magnetic dipole per axis [A.m^2]  [ASSUMED]
 DESAT_GAIN     = 5.0e-4              # cross-product control gain k [1/s] [ASSUMED]
-B_FIELD_MAG    = 3.12e-5           # mean geomagnetic field at Earth's surface [T] [ASSUMED]
+B_FIELD_MAG    = 3.12e-5             # mean geomagnetic field at Earth's surface [T] [ASSUMED]
 
-# =========================================================
 # Orbit (for magnetic field model, bonus)
-# =========================================================
 ORBIT_ALT   = 500e3                  # circular LEO altitude [m]   [ASSUMED]
 R_EARTH     = 6.371e6                # Earth radius [m]
 MU_EARTH    = 3.986e14               # Earth gravitational parameter [m^3/s^2]
 
-# =========================================================
 # Simulation
-# =========================================================
 DT        = 0.1
 T_TOTAL   = 10
 T_COMMAND = 1.0

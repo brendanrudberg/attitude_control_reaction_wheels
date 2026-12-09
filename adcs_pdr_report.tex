@@ -20,7 +20,7 @@
 
 \title{\textbf{Preliminary Design Review: Attitude Determination and Control System\\
 for the Orbit Corp 1U Earth-Observation CubeSat}}
-\author{AE103a Aerospace Control Systems --- Final Project}
+\author{AE103a Aerospace Control Systems, Final Project}
 \date{December 2026}
 
 \begin{document}
@@ -166,38 +166,38 @@ maps rate error to torque, $\vb{\tau} = -J\,(5\omega_n)(\wv-\wv_{\mathrm{cmd}})$
 The torque is allocated to wheels by the pseudoinverse of the pyramid and
 clipped per wheel.
 
-\subsection{Critique: performance}
+\subsection{Performance critique}
 \begin{enumerate}[leftmargin=1.5em]
-\item \textbf{First-order, not second-order.} Because the inner loop is much
+\item First-order, not second-order. Because the inner loop is much
   faster than the outer loop, the closed loop reduces to first order. The $2\%$
   settling time is $\zeta T_s \approx \SI{4.2}{\second}$ for the default
   $\zeta=0.707,\,T_s=\SI{6}{\second}$, not \SI{6}{\second}; $\zeta$ does not act
   as a damping ratio and $T_s$ is not the settling time. The design parameters
   are therefore misleading.
-\item \textbf{The rate limit can never engage.} The maximum commanded rate is
+\item The rate limit can never engage. The maximum commanded rate is
   $2\omega_n$, which is below the rate-saturation value $\omega_{\max}$ for the
   shipped gains, so the saturation branch is dead code.
-\item \textbf{Unrealistic actuator sizing.} The baseline wheel torque limit is
+\item Unrealistic actuator sizing. The baseline wheel torque limit is
   \SI{7}{\milli\newton\metre}, roughly \num{30}$\times$ a 1U-class wheel. On a
   1U bus this hides the torque-limited behavior that dominates real CubeSat
   slews.
-\item \textbf{Per-wheel clipping changes torque direction.} Clipping each wheel
+\item Per-wheel clipping changes torque direction. Clipping each wheel
   independently does not preserve the direction of the commanded body torque
   under saturation, so the realized torque points the wrong way exactly when
   authority is scarcest.
-\item \textbf{Reliance on perfect attitude knowledge.} The baseline feeds the
+\item Reliance on perfect attitude knowledge. The baseline feeds the
   true quaternion to the controller, which no flight system has.
 \end{enumerate}
 
-\subsection{Critique: plant fidelity and momentum}
+\subsection{Plant fidelity and momentum}
 \begin{enumerate}[leftmargin=1.5em,resume]
-\item \textbf{Gyroscopic coupling is never exercised.} The baseline inertia is a
+\item Gyroscopic coupling is never exercised. The baseline inertia is a
   scalar times identity, so $\wv\times(I\wv)\equiv\vb{0}$ and the cross-coupling
   a real asymmetric bus produces is absent.
-\item \textbf{Missing wheel momentum in the gyroscopic term.} The correct term
+\item Missing wheel momentum in the gyroscopic term. The correct term
   is $\wv\times(I\wv+\vb{h}_w)$; the baseline omits $\vb{h}_w$, so spun-up
   wheels exert no gyroscopic torque in the model.
-\item \textbf{Momentum is not conserved.} The baseline applies the wheel torque
+\item Momentum is not conserved. The baseline applies the wheel torque
   to the body with the wrong sign bookkeeping, so internal wheel torques act as
   external torques. Figure~\ref{fig:momentum} plots
   $|\vb{H}|=|I\wv+A_w^{\!\top}(J_w\wv_w)|$ and
@@ -213,9 +213,9 @@ clipped per wheel.
 \centering
 \includegraphics[width=0.9\textwidth]{momentum_baseline.pdf}
 \caption{Baseline momentum audit. Left: total and wheel momentum magnitude.
-Right: $|\vb{\tau}_{\mathrm{sum}}|$, which should be zero for a momentum-exchange
-actuator but is not. Notice the nonzero torque imbalance: the baseline injects
-momentum that a correct plant would conserve.}
+Right: $|\vb{\tau}_{\mathrm{sum}}|$, the net actuator torque, which is zero for a
+momentum-exchange actuator but nonzero here. The imbalance means the baseline
+injects momentum a correct plant would conserve.}
 \label{fig:momentum}
 \end{figure}
 
@@ -395,9 +395,9 @@ whenever the feedback command is saturated.
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\textwidth]{pointing_modes.pdf}
-\caption{Proposed controller on the nominal slew. Green shading marks
-fine-pointing mode. Notice the clean single switch from slew to fine with no
-chatter and no error spike at the transition.}
+\caption{Proposed controller on the nominal slew; green shading marks
+fine-pointing mode. The controller makes a single switch from slew to fine with
+no chatter and no error spike at the transition.}
 \label{fig:modes}
 \end{figure}
 
@@ -457,8 +457,8 @@ those axes.
 \centering
 \includegraphics[width=0.75\textwidth]{estimator.pdf}
 \caption{MEKF attitude-error estimate versus truth with $\pm3\sigma$ bounds from
-$P$. Notice the error stays within the shrinking covariance envelope and the
-bias is learned within the first few seconds.}
+$P$. The error stays within the shrinking covariance envelope and the bias is
+learned within the first few seconds.}
 \label{fig:estimator}
 \end{figure}
 
@@ -499,9 +499,9 @@ and failure trajectories.
 \centering
 \caption{Baseline vs proposed across the nominal and robustness cases. Lower is
 better for $t_s$, errors, and peak actuator use. ``est err'' is the mean
-attitude-estimate error; the baseline uses truth, so it is not applicable.
-Notice the proposed design matches or beats the baseline on the nominal slew and
-adds estimation, fault tolerance, and momentum margin.}
+attitude-estimate error; the baseline uses truth, so it is not applicable. The
+proposed design matches or beats the baseline on the nominal slew and adds
+estimation, fault tolerance, and momentum margin.}
 \label{tab:main}
 \small
 \resizebox{\textwidth}{!}{\input{figures/tab_main.tex}}
@@ -511,8 +511,8 @@ adds estimation, fault tolerance, and momentum margin.}
 \centering
 \includegraphics[width=\textwidth]{overview_proposed.pdf}
 \caption{Proposed design, nominal slew: pointing error, body rate, wheel speeds,
-and wheel torques. Notice wheel torque saturates at \SI{0.23}{\milli\newton\metre}
-only during the slew and the wheels stay well below their speed limit.}
+and wheel torques. Wheel torque saturates at \SI{0.23}{\milli\newton\metre} only
+during the slew, and the wheels stay well below their speed limit.}
 \label{fig:overview}
 \end{figure}
 
@@ -571,8 +571,8 @@ Table~\ref{tab:desat} and Figure~\ref{fig:desat} show wheel momentum falling by
 
 \begin{table}[htbp]
 \centering
-\caption{Magnetorquer desaturation over three orbits. Notice the large momentum
-reduction achieved with a small dipole and negligible pointing disturbance.}
+\caption{Magnetorquer desaturation over three orbits. Wheel momentum falls by
+\SI{97}{\percent} using a small dipole, with negligible pointing disturbance.}
 \label{tab:desat}
 \small
 \input{figures/tab_desat.tex}
@@ -582,7 +582,7 @@ reduction achieved with a small dipole and negligible pointing disturbance.}
 \centering
 \includegraphics[width=0.9\textwidth]{desat.pdf}
 \caption{Wheel momentum magnitude (left) and individual wheel speeds (right)
-during magnetorquer desaturation. Notice the steady decay as the field rotates.}
+during magnetorquer desaturation. The momentum decays steadily as the field rotates.}
 \label{fig:desat}
 \end{figure}
 
@@ -591,22 +591,22 @@ during magnetorquer desaturation. Notice the steady decay as the field rotates.}
 \label{sec:risks}
 
 \begin{enumerate}[leftmargin=1.5em]
-\item \textbf{Hardware datasheets.} Reaction-wheel, IMU, sun-sensor,
+\item Hardware datasheets. Reaction-wheel, IMU, sun-sensor,
   magnetometer, and magnetorquer specs must be confirmed against datasheets
   (all \todo{} items). The design is not sensitive to modest changes, but the
   budget and noise values must be closed before CDR.
-\item \textbf{Two-wheel failure.} Three wheels retain full control; two leave
+\item Two-wheel failure. Three wheels retain full control; two leave
   only two-axis control. A momentum-bias or magnetorquer-assisted degraded mode
   should be studied.
-\item \textbf{Pointing stability on estimated state (R2).} The controller feeds
+\item Pointing stability on estimated state (R2). The controller feeds
   on the bias-corrected gyro rate, so angle random walk produces a steady body
   rate of about \SI{0.03}{\degree\per\second}, above the \SI{0.01}{\degree\per\second}
   target; truth-fed jitter is negligible. A low-pass prefilter on the rate signal,
   or a lower fine-mode rate weight, should recover R2 and must be closed before CDR.
-\item \textbf{Disturbances.} Gravity-gradient, aerodynamic, and solar-pressure
+\item Disturbances. Gravity-gradient, aerodynamic, and solar-pressure
   torques were not modeled; they set the true desaturation cadence and the fine
   pointing floor.
-\item \textbf{Estimator edge cases.} Long eclipse (magnetometer only) and sensor
+\item Estimator edge cases. Long eclipse (magnetometer only) and sensor
   outages should be stress-tested; the current runs show nominal and short-gap
   behavior.
 \end{enumerate}
