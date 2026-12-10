@@ -7,6 +7,7 @@
 \usepackage{siunitx}
 \usepackage{xcolor}
 \usepackage{caption}
+\PassOptionsToPackage{hyphens}{url}
 \usepackage[hidelinks]{hyperref}
 \usepackage{enumitem}
 
@@ -45,8 +46,8 @@ failed wheel it is \SI{7.5}{\second} against \SI{10.0}{\second}. With inertia
 pointing, jitter, and estimation requirements. The 99.7th-percentile pointing
 error is \SI{0.27}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
 magnetometer and gyro noise by three and softening the fine-pointing gain reduces
-it to \SI{0.098}{\degree}. Funding through CDR is recommended on the condition that
-better sensors are selected.
+it to \SI{0.098}{\degree}. Funding through CDR is recommended on the
+condition that the magnetometer error is reduced.
 \end{abstract}
 
 %======================================================================
@@ -73,12 +74,14 @@ R3 & Slew of at least \SI{90}{\degree} & $\le \SI{60}{\second}$ & \SI{97}{\degre
 R4 & Estimation error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.26}{\degree} & not met \\
 R5 & Peak wheel speed & $< \SI{628}{\radian\per\second}$ & \SI{382}{\radian\per\second} & met \\
 R6 & Slew with one failed wheel & completes & settles in \SI{5.8}{\second} & met \\
-R7 & Spacecraft mass & $\le \SI{2.0}{\kilo\gram}$ & \SI{1.3}{\kilo\gram} (estimate) & met \\
+R7 & Mass, 1U typical maximum \cite{cds2022} & $\le \SI{2.00}{\kilo\gram}$ & \SI{1.34}{\kilo\gram} (estimate) & met \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\todo{R7: source needed for the 2.0 kg 1U limit (CubeSat Design Specification).}
+The R7 limit is the typical maximum mass for a 1U in the CubeSat Design Specification
+\cite{cds2022}. It is not a strict requirement. Larger masses can be allowed for a specific
+mission.
 
 Performance is measured with the following metrics. All of them use the true state
 from the simulation, not the estimate.
@@ -153,38 +156,52 @@ In eclipse the sun sensor gives no data, and the gyro alone tracks rotation abou
 field line. Fine pointing in eclipse is therefore not claimed.
 
 Any three of the four wheel axes span three dimensions, so the pyramid can lose one
-wheel and keep three-axis control. Table~\ref{tab:budget} lists the components. The wheel
-is the CubeSpace CW0017, with an assumed maximum speed of \SI{628}{\radian\per\second}
-(6000~rpm).
+wheel and keep three-axis control. Table~\ref{tab:budget} lists the components.
+
+The simulation limits the wheels to \SI{628}{\radian\per\second} (6000~rpm), the speed at
+which the CW0017 reaches its rated momentum. The hardware maximum is 8000~rpm
+\cite{cubespace2023actuators}, so this limit is conservative.
 
 \begin{table}[htbp]
 \centering
-\caption{Component budget.}
+\caption{Component budget. Masses and powers are totals for the quantity shown. Wheel power is at
+2000~rpm. Gyro power is \SI{16}{\milli\ampere} at \SI{3.3}{\volt}.}
 \label{tab:budget}
 \small
-\begin{tabular}{lrrll}
+\begin{tabular}{lrrrll}
 \toprule
-Component & Qty & Mass [g] & Key value & Source \\
+ & & Mass & Average & & \\
+Component & Qty & [g] & power [mW] & Key value & Source \\
 \midrule
-Wheel, CW0017 & 4 & 240 & \SI{0.23}{\milli\newton\metre}, \SI{1.77}{\milli\newton\metre\second} & project data \\
-Three-axis gyro       & 1 & 10  & noise $\SI{0.15}{\degree}/\sqrt{\mathrm{hr}}$ & noise: \cite{paluszek2023adcs}; mass: estimate \\
-Sun sensor            & 1 & 5   & noise \SI{0.1}{\degree} per axis & estimate \\
-Magnetometer          & 1 & 10  & noise \SI{1}{\degree} per axis & estimate \\
-Magnetorquers         & 3 & 30  & dipole \SI{0.2}{\ampere\metre\squared} & estimate \\
-Rest of spacecraft    &   & $\sim$1000 & & estimate \\
+Wheel, CubeSpace CW0017 & 4 & 240 & 600 & \SI{0.23}{\milli\newton\metre}, \SI{1.77}{\milli\newton\metre\second} & \cite{cubespace2023actuators} \\
+Gyro, Epson M-G370PDS0 & 1 & 10 & 53 & noise $\SI{0.03}{\degree}/\sqrt{\mathrm{h}}$ & \cite{epson2023imu} \\
+Sun sensor, NewSpace NFSS-411 & 1 & 35 & 40 & accuracy \SI{0.1}{\degree} RMS & \cite{newspace2020sun} \\
+Magnetometer, CubeMag Compact & 1 & 6 & 50 & noise \SI{120}{\nano\tesla} (3$\sigma$) & \cite{cubespace2026mag} \\
+Magnetorquer, CubeSpace CR0002 & 3 & 49.5 & -- & dipole \SI{0.20}{\ampere\metre\squared} & \cite{cubespace2023actuators} \\
 \midrule
-Total                 &   & $\sim$1300 & limit \SI{2000}{\gram} (R7) & \\
+ADCS total & & 340.5 & 743 & & \\
+Rest of spacecraft & & $\sim$1000 & & & estimate \\
+Spacecraft total & & $\sim$1340 & & limit \SI{2000}{\gram} (R7) & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\todo{Source needed: datasheets for all five components, including sensor noise, gyro
-bias drift, and power draw.}
+The ADCS mass is \SI{340.5}{\gram}. The estimated total is \SI{1.34}{\kilo\gram}, which is
+\SI{67}{\percent} of the R7 limit. The simulation uses \SI{1.3}{\kilo\gram}.
 
-On these estimates the mass fits a 1U. The fastest wheel speed of the proposed design in this
+The ADCS uses \SI{0.74}{\watt} on average, and the four wheels use \SI{81}{\percent} of it. A 1U
+typically has about \SI{1}{\watt} available, so the ADCS takes most of it.
+\todo{Source needed for the power available on a 1U.} The total uses the
+sun sensor's \SI{40}{\milli\watt} idle power. If the sun sensor is always active, it draws up
+to \SI{150}{\milli\watt} and the total rises to \SI{0.85}{\watt}. Each wheel can draw
+\SI{580}{\milli\watt} at maximum torque. The magnetorquers are not in the total. At full dipole
+each needs about $V^2/R=\SI{0.49}{\watt}$, derived from its \SI{5}{\volt} supply and
+\SI{51}{\ohm} resistance. The peak dipole in Section~\ref{sec:bonus} is \SI{8}{\percent} of
+the maximum, so their actual use is much lower.
+
+The fastest wheel speed of the proposed design in this
 report is \SI{382}{\radian\per\second}, on a random slew with a failed wheel. This is
-\SI{61}{\percent} of the maximum. Power has not been budgeted, so feasibility is
-shown for mass and wheel capacity only.
+\SI{61}{\percent} of the simulated limit.
 
 %======================================================================
 \section{Controller design: two-mode LQR}
@@ -264,9 +281,20 @@ it is commanded again.
 \subsection{Sensor models}
 The gyro measures $\wv_m=\wv+\vb{b}+\vb{n}_v$, where $\vb{n}_v$ is white noise
 and $\vb{b}$ is a slowly drifting bias \cite{paluszek2023adcs}. The initial bias is
-\SI{0.71}{\degree\per\second}. The sun sensor and magnetometer each return a unit vector in
-the body frame, with the noise in Table~\ref{tab:budget}. Their reference directions are
-fixed and perpendicular. Errors in the magnetic field model are not simulated.
+\SI{0.71}{\degree\per\second}, an assumed value. The simulated noise is
+$\SI{0.15}{\degree}/\sqrt{\mathrm{h}}$ \cite{paluszek2023adcs}. The selected Epson gyro is
+specified at $\SI{0.03}{\degree}/\sqrt{\mathrm{h}}$ \cite{epson2023imu}, five times lower.
+
+The sun sensor and magnetometer each return a unit vector in the body frame. Their reference
+directions are fixed and perpendicular. The sun sensor has \SI{0.1}{\degree} of noise per axis,
+equal to its specified accuracy \cite{newspace2020sun}. The magnetometer has \SI{1}{\degree} of
+error per axis. This is an assumed effective error. It stands for sensor noise, geomagnetic
+field-model error, and magnetic fields from the spacecraft. The raw sensor noise is much
+smaller, at \SI{120}{\nano\tesla} (3$\sigma$) per channel \cite{cubespace2026mag}.
+
+The simulation is optimistic in two ways. It updates both sensors at \SI{10}{\hertz}, but the
+selected parts run at \SI{5}{\hertz}. It also assumes that the sun is always in view, but the
+sun sensor has a \SI{140}{\degree} field of view.
 
 \subsection{Filter}
 A quaternion must keep unit length, so a Kalman correction cannot be added to it directly.
@@ -396,6 +424,11 @@ gyro noise by three and raises the fine-mode control weight from $\rho=1$ to $\r
 R4 are then met with a margin of less than \SI{0.004}{\degree}. R2 is met on average, but the
 worst seed is above the limit. The slew settles within \SI{5.5}{\second} for every seed.
 
+The second case needs a gyro noise of $\SI{0.05}{\degree}/\sqrt{\mathrm{h}}$. The Epson
+M-G370PDS0 is specified at $\SI{0.03}{\degree}/\sqrt{\mathrm{h}}$ \cite{epson2023imu}, five times
+lower than the assumed value. An existing \SI{10}{\gram} part therefore meets the gyro part of
+this case. The magnetometer part is not yet shown.
+
 \begin{table}[htbp]
 \centering
 \caption{Proposed design over 20 noise seeds, nominal slew.}
@@ -447,15 +480,21 @@ The design meets R3, R5, R6, and R7. It does not meet R1, R2, and R4 with the as
 In simulation, better sensors and a softer fine-mode gain bring the average jitter and the
 3$\sigma$ errors inside the limits.
 
-Three items remain open.
+Four items remain open.
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-\item \textbf{Sensors.} The magnetometer needs about \SI{0.3}{\degree} of noise per axis, and
-  the gyro needs a third of the assumed noise. Field-model error would add to this.
-\item \textbf{Component data.} Masses, noise values, and power draw need datasheets.
+\item \textbf{Sensors.} The gyro noise is met by the Epson M-G370PDS0, at
+  $\SI{0.03}{\degree}/\sqrt{\mathrm{h}}$ against the assumed
+  $\SI{0.15}{\degree}/\sqrt{\mathrm{h}}$. The remaining gap is the effective magnetometer error. It
+  must fall from \SI{1}{\degree} to about \SI{0.3}{\degree} per axis, including field-model error
+  and spacecraft magnetic fields. The \SI{5}{\hertz} sensor rate must also be simulated.
+\item \textbf{Radiation.} The Epson gyro is an industrial part. It is not space qualified, and its
+  brief sheet gives no radiation tolerance. It needs a radiation test or a qualified replacement.
+\item \textbf{Power.} The ADCS uses \SI{0.74}{\watt} on average, which is most of the power of a
+  typical 1U. The full spacecraft power budget must close, including wheel peaks during slews.
 \item \textbf{Disturbance torques.} They are not simulated. They set how often the wheels must
   be unloaded and would test the integral term.
 \end{enumerate}
-Funding through CDR is recommended on the condition that these three items are closed before
+Funding through CDR is recommended on the condition that these four items are closed before
 CDR.
 
 %======================================================================

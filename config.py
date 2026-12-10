@@ -1,7 +1,7 @@
 """Parameters for the CubeSat ADCS simulation. SI units unless noted.
 
-Values marked [FINDINGS] come from the project notes and values marked [ASSUMED]
-are estimates. Neither has a datasheet in documents/.
+Component values cite a datasheet in documents/ where one covers them. Values
+marked [ASSUMED] have no datasheet source.
 """
 import numpy as np
 
@@ -19,12 +19,13 @@ J_RW_ORIGINAL = 0.5 * M_RW_ORIGINAL * (0.02**2)     # 0.02 m rotor radius [kg.m^
 TAU_MAX_ORIGINAL = 0.007                            # [N.m]
 RPM_MAX_ORIGINAL = 8000.0
 
-# 1U spacecraft with CubeSpace CW0017 wheels
-M_TOTAL_1U = 1.3                # [kg]                          [FINDINGS]
-M_RW_CW0017 = 0.060             # [kg]                          [FINDINGS]
-TAU_MAX_CW0017 = 0.00023        # [N.m]                         [FINDINGS]
-H_RATED_CW0017 = 0.00177        # rated momentum [N.m.s]        [FINDINGS]
-RPM_MAX_CW0017 = 6000.0         #                               [ASSUMED]
+# 1U spacecraft with CubeSpace CW0017 wheels.
+# Wheel source: CubeSpace Gen 2 Actuators brochure (2023), p. 2
+M_TOTAL_1U = 1.3                # [kg] [ASSUMED]; 1U typical maximum is 2.00 kg, CDS Rev 14.1, p. 12
+M_RW_CW0017 = 0.060             # [kg]
+TAU_MAX_CW0017 = 0.00023        # saturation torque [N.m]
+H_RATED_CW0017 = 0.00177        # momentum at 6000 rpm [N.m.s]
+RPM_MAX_CW0017 = 6000.0         # rated-momentum speed; the hardware maximum is 8000 rpm
 J_RW_CW0017 = H_RATED_CW0017 / (RPM_MAX_CW0017 * 2*np.pi/60)    # [kg.m^2]
 
 # Baseline cascaded controller
@@ -45,14 +46,18 @@ ENTER_FINE_RATE = 0.02                  # [rad/s]
 EXIT_FINE_ANGLE = np.deg2rad(15.0)      # [rad]
 
 # Sensors
-GYRO_ARW = np.deg2rad(0.15)/60.0        # angle random walk [rad/s/sqrt(Hz)], Paluszek Table 11.2
+# The Epson M-G370PDS0 gyro is specified at 0.03 deg/sqrt(h) (brief sheet, p. 1-2).
+# The simulation keeps a higher value: 0.15 deg/sqrt(h), Paluszek Table 11.2.
+GYRO_ARW = np.deg2rad(0.15)/60.0        # angle random walk [rad/s/sqrt(Hz)]
 GYRO_RRW = np.deg2rad(0.3)/3600.0       # bias drift [rad/s^2/sqrt(Hz)]         [ASSUMED]
 GYRO_BIAS0 = np.deg2rad(np.array([0.5, -0.4, 0.3]))     # initial bias [rad/s]  [ASSUMED]
-SUN_NOISE = np.deg2rad(0.1)             # noise per axis [rad]                  [ASSUMED]
-MAG_NOISE = np.deg2rad(1.0)             # noise per axis [rad]                  [ASSUMED]
+SUN_NOISE = np.deg2rad(0.1)             # per axis [rad], NewSpace NFSS-411 datasheet, p. 1
+# Effective error: sensor noise, field-model error and spacecraft magnetic fields.
+# Raw noise of the CubeMag Compact is only 120 nT (3-sigma), product page, p. 2.
+MAG_NOISE = np.deg2rad(1.0)             # per axis [rad]                        [ASSUMED]
 
 # Magnetorquers and orbit
-MTQ_DIPOLE_MAX = 0.2    # per axis [A.m^2]                          [ASSUMED]
+MTQ_DIPOLE_MAX = 0.2    # per axis [A.m^2], CubeSpace CR0002, Gen 2 Actuators brochure, p. 2
 DESAT_GAIN = 5.0e-4     # [1/s]
 B_FIELD_MAG = 3.12e-5   # field at the equator on the surface [T]   [ASSUMED]
 ORBIT_ALT = 500e3       # circular orbit altitude [m]               [ASSUMED]
