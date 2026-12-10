@@ -41,8 +41,8 @@ designs flew the same 30 random slews with the same wheels. The mean settling ti
 \SI{5.7}{\second} for the proposed design and \SI{7.2}{\second} for the baseline. With a
 failed wheel it is \SI{7.5}{\second} against \SI{10.0}{\second}. With inertia
 \SI{20}{\percent} below the controller's value there is no gain in settling time. With the assumed sensors, the proposed design does not meet the
-pointing, jitter, and estimation requirements. The pointing
-error in the worst of 20 noise seeds is \SI{0.27}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
+pointing, jitter, and estimation requirements. The 99.7th
+percentile of the pointing error over 20 noise seeds is \SI{0.27}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
 magnetometer and gyro noise by three and softening the fine-pointing gain reduces
 it to \SI{0.098}{\degree}. Funding through CDR is recommended on the
 condition that four open items are closed by CDR: sensors, radiation, power, and disturbance
@@ -87,14 +87,14 @@ from the simulation, not the estimate.
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
 \item \textbf{Settling time $t_s$:} time after the command for the pointing error to
   stay within \SI{2}{\percent} of the slew angle.
-\item \textbf{Pointing error:} angle between the true and commanded attitude,
-  averaged over the last \SI{5}{\second} of a \SI{60}{\second} run. R1 uses the
-  worst of 20 noise seeds. The value is the 99.7th percentile of the samples from all 20 runs,
-  and the worst seed sets it.
+\item \textbf{Pointing error:} angle between the true and commanded attitude. Tables~\ref{tab:main}
+  and \ref{tab:truth} give its average over the last \SI{5}{\second} of a \SI{60}{\second} run. R1
+  uses the 99.7th percentile of all samples over 20 noise seeds. Each seed gives 50 samples from
+  the last \SI{5}{\second}, so there are 1000 samples.
 \item \textbf{Jitter:} mean body rate over the same \SI{5}{\second}. R2 uses the
-  average over 20 noise seeds.
+  average of the 20 per-seed values.
 \item \textbf{Estimation error:} angle between the estimated and true attitude. R4
-  uses the worst of 20 noise seeds, calculated in the same way as R1.
+  uses the 99.7th percentile of all samples over 20 noise seeds, the same as R1.
 \item \textbf{Peak wheel speed and peak $H_w$:} $H_w$ is the magnitude of the net
   wheel momentum.
 \end{itemize}
@@ -335,7 +335,8 @@ are inside the bounds.
 
 The error about the sun line is the largest, because only the \SI{1}{\degree} magnetometer
 measures it. The sun line is along the body $x$ axis at the start. After the slew it lies in the
-$y$--$z$ plane. The estimation error in the worst of 20 seeds is \SI{0.26}{\degree}, so R4 is
+$y$--$z$ plane. The 99.7th percentile of the estimation error over 20 seeds is
+\SI{0.26}{\degree}, so R4 is
 not met.
 
 \begin{figure}[htbp]
@@ -428,7 +429,8 @@ these sensors.
 Table~\ref{tab:sensors} gives the 20-seed results. The second case cuts the magnetometer and
 gyro noise by three and raises the fine-mode control weight from $\rho=1$ to $\rho=100$. R1 and
 R4 are then met with a margin of less than \SI{0.004}{\degree}. These values are 99.7th
-percentiles. The highest single estimation error is \SI{0.103}{\degree}, which is above the limit. R2 is met on average, but the
+percentiles. The highest single estimation error in the same 1000 samples is
+\SI{0.103}{\degree}, which is above the limit. R2 is met on average, but the
 worst seed is above the limit. The slew settles within \SI{5.5}{\second} for every seed.
 
 The second case needs a gyro noise of $\SI{0.05}{\degree}/\sqrt{\mathrm{h}}$. The Epson
@@ -438,8 +440,8 @@ this case. The magnetometer part is not yet shown.
 
 \begin{table}[htbp]
 \centering
-\caption{Proposed design over 20 noise seeds, nominal slew. The R1 and R4 values are 99.7th
-percentiles of all samples, set by the worst seed.}
+\caption{Proposed design over 20 noise seeds, nominal slew. R1 and R4 are each the 99.7th
+percentile of all samples over 20 seeds (1000 samples). R2 uses the 20 per-seed averages.}
 \label{tab:sensors}
 \small
 \input{figures/tab_sensors.tex}
