@@ -38,22 +38,20 @@ PDR report. Written for the author, to defend or revisit before submission.
   chosen empirically to dump most wheel momentum in ~3 orbits without fighting
   the attitude loop. `k` has units of 1/s (time constant ~1/k on the dumpable
   component). Field magnitude 3.12e-5 T surface, scaled by `(Re/r)^3`.
-- **Sensor noise** (gyro ARW 0.15 deg/sqrt(hr), RRW, initial bias [0.5,-0.4,0.3]
-  deg/s, sun 0.1 deg, mag 1 deg): all assumed typical CubeSat values, listed in
-  one place in `config.py`. The MEKF tuning (`Q_d`, `P_0 = (10 deg)^2, (1 deg/s)^2`)
-  depends on these; changing the sensor noise means retuning.
+- **Sensor noise**: gyro ARW 0.15 deg/sqrt(hr) is the STIM300 value in Paluszek
+  Table 11.2. RRW, initial bias [0.5,-0.4,0.3] deg/s, sun 0.1 deg and mag 1 deg are
+  assumed. All are in `config.py`.
 
 ## Requirements
 
-- R1–R4 numeric thresholds (0.1 deg accuracy, 0.01 deg/s stability, 90 deg in
-  60 s slew, 0.1 deg knowledge) are **engineering-derived** from an Earth-
-  observation imaging argument, not read from a requirements document. They are
-  defensible but not cited. R2 (jitter) threshold is asserted, not verified
-  against a payload spec. As measured (Pass 2): steady body rate is ~0 truth-fed
-  but 0.030 deg/s on the MEKF estimate, which FAILS the 0.01 deg/s R2 target.
-  Cause: controller uses the raw bias-corrected gyro rate, so gyro ARW passes
-  through the fine-mode rate gain. Documented as an open item with a rate-prefilter
-  fix (report abstract, Results, Risks, Conclusion); not fixed in code this pass.
+- R1-R4 thresholds are engineering targets, not from a requirements document.
+- R1, R2 and R4 are NOT met with the assumed sensors (20 seeds: 99.7th percentile
+  pointing 0.28 deg, knowledge 0.27 deg, mean body rate 0.034 deg/s). The main cause
+  is the 1 deg magnetometer, not gyro ARW. An earlier version reported 0.009 deg
+  because pointing error was measured against the estimate.
+- A rate prefilter does not fix R2. 0.1-0.2 s raises the jitter and 0.5 s
+  destabilizes the fine mode. What works in simulation: mag and gyro noise / 3 and
+  `rho_fine = 100`.
 - The 2.0 kg 1U mass limit is the standard CubeSat Design Specification value but
   that document is not in `documents/`, so it is a `\todo`.
 
@@ -69,15 +67,12 @@ PDR report. Written for the author, to defend or revisit before submission.
 - `plant` is tied to the controller by default: `baseline` controller -> baseline
   plant (faithful to the original), `lqr` -> fixed plant. This is a convention,
   not a hard constraint; `plant` and `align_err` can be overridden per run.
-- The fixed plant's `|H|` still shows a ~1e-3 N·m·s transient peak even though
-  `tau_sum = 0`. That is numerical, from integrating the body with RK4 but the
-  wheels with explicit Euler (in `update_reaction_wheels`) and evaluating `h_w`
-  with the post-update wheel speed. It returns to ~1e-8 at the end. Not worth
-  fixing for a PDR, but it is why "conserved" means `tau_sum = 0`, not `|H|`
-  flat to machine precision.
+- On the corrected plant `|H|` peaks at 1.5e-5 N·m·s with the original wheels, from
+  holding `h_w` constant over each RK4 step.
 - Baseline wheel **alignment errors** are a 10 deg random tilt (seeded). That is
   unrealistically large; it is kept on only for the baseline to match the
-  original. Fixed-plant/LQR runs default `align_err = False`.
+  original. The report comparison uses `plant="fixed", align_err=False` for both
+  controllers.
 
 ## Controller
 
@@ -90,9 +85,8 @@ PDR report. Written for the author, to defend or revisit before submission.
   below ~0.03 it gets *slower again* (overshoot pumps wheel speed). `rho = 0.1`
   is the sweet spot: 5.8 s and peak wheel speed below the baseline. This is a
   tuned operating point; it is not uniquely optimal.
-- Predicted vs simulated: slew pole gives Ts ≈ 5.2 s, simulated 5.8 s. The gap is
-  torque saturation during the large slew (peak wheel torque sits at the 0.23
-  mN·m limit), which the linear prediction does not capture.
+- Predicted vs simulated: slew pole gives Ts = 5.2 s, simulated 5.8 s. The agreement is
+  partly luck: the simulated slew is large-angle, saturated and switches gains.
 - Fine-mode "predicted Ts ≈ 10 s" is dominated by the slow integral pole (-0.4).
   Attitude itself converges with the fast 4.6 rad/s pole pair; the integral only
   trims the residual. Do not quote 10 s as the pointing response time.
@@ -113,18 +107,13 @@ PDR report. Written for the author, to defend or revisit before submission.
   local error as `P` (`dq = conj(q_hat) ⊗ q_true`). An earlier version logged the
   global error and the 3-sigma consistency looked broken; that was a logging
   frame mismatch, not a filter bug.
-- Known issue: the filter is slightly optimistic on the axes observed only by the
-  noisy magnetometer. The per-axis error *std* matches the filter sigma, but
-  there is a steady **bias** of <0.08 deg that the zero-mean covariance does not
-  model, so the fraction of samples inside 3-sigma is ~0.5–0.8 on those axes
-  rather than ~0.99. Likely from the unit-vector measurement model (add noise
-  then renormalize). Good enough for a PDR; would want to revisit for a real
-  consistency (NEES) test.
+- The filter is propagated with the mean of the gyro samples at both ends of the step.
+  Using only the end sample gave errors outside 3-sigma during the slew. Now 99.6% of
+  per-axis errors over 20 seeds are inside 3-sigma.
+- The filter starts at the true attitude, so initial attitude convergence is not tested.
 - Reference vectors are fixed inertial directions: sun = [1,0,0], mag = [0,0,1].
   They are deliberately non-parallel so two vectors give full 3-axis
-  observability. For the MEKF demo runs there is no eclipse (a 60 s run is <1% of
-  an orbit); eclipse handling exists (`eclipse_window`) but is not exercised in
-  the headline results.
+  observability. `results.py` runs a 40 s sun-sensor loss and a 35 min one.
 
 ## Fault detection (added this session)
 
@@ -140,24 +129,20 @@ PDR report. Written for the author, to defend or revisit before submission.
 - The "run all wheels at half torque initially" idea is implemented as
   `torque_margin` but **turned off** in the flight config. Reason: with FDIR
   reallocation active it gives no failover benefit, and a 0.5 derate doubled the
-  nominal slew time (5.8 -> 10.5 s). Kept as an option, not a recommendation.
+  nominal slew time (5.8 -> 10.4 s). Kept as an option, not a recommendation.
 - The controller does not know which wheel failed a priori; detection is
   closed-loop from wheel tachometer behavior. This is realistic but means a brief
   (0.4 s) degraded transient before reconfiguration.
 
 ## Results comparison
 
-- Baseline vs proposed are compared on **identical** 1U CW0017 hardware so only
-  the software differs. The baseline is given true-state feedback (it assumes
-  perfect knowledge); the proposed design runs on the MEKF estimate. This is
-  deliberately generous to the baseline.
-- The +/-20% inertia case perturbs the **true plant** inertia only
-  (`I_true = 1.2·I`) while the controller keeps its nominal model, so it is a
-  genuine model mismatch. The table reports +20%; -20% behaves similarly.
-- On raw single-wheel-failure settling the baseline (7.3 s) is faster than the
-  proposed (9.0 s). The proposed wins on everything else (estimation, fault
-  autonomy, momentum margin, nominal speed), but be ready to explain that one
-  cell honestly rather than claim a clean sweep.
+- Both controllers fly the corrected plant with aligned CW0017 wheels. The baseline
+  gets the true state; the proposed design runs on the MEKF estimate.
+- The +/-20% inertia cases perturb the true plant only.
+- The baseline settles faster with a failed wheel (7.9 vs 8.9 s), +20% inertia (7.1 vs
+  7.7 s) and -20% (3.8 vs 4.5 s). Nominal settling is a tie within step-size error.
+  The proposed design's advantages are peak wheel momentum, estimation, fault
+  detection and unloading.
 - Desat run uses dt = 0.25 s over 3 orbits with wheels pre-loaded to
   [200,150,-180,120] rad/s and attitude commanded to hold identity. The
   pre-load is a stand-in for momentum accumulated from disturbances, which are
@@ -167,7 +152,7 @@ PDR report. Written for the author, to defend or revisit before submission.
 
 - No environmental disturbance torques (gravity gradient, aero, solar pressure).
   These set the true desaturation cadence and the real fine-pointing floor, so
-  the sub-0.01 deg steady pointing here is optimistic.
+  the results here are optimistic.
 - Orbit/field model is a simplified non-tilted dipole along a polar orbit, not
   IGRF. Fine for showing the desat mechanism, not for quantitative field values.
 - No actuator dynamics/latency, no quantization, no discretized control at a
@@ -177,6 +162,6 @@ PDR report. Written for the author, to defend or revisit before submission.
 
 - No LaTeX was installed on the machine; MiKTeX was installed via winget this
   session to compile. `pdflatex`/`bibtex` are on the PowerShell PATH after a
-  registry refresh but not in Git Bash. Report builds clean (14 pages, ieeetr).
+  registry refresh.
 - `documents/` is gitignored (40 MB+ copyrighted textbook; do not push to a
   public fork). LaTeX aux files are gitignored; the compiled PDF is committed.

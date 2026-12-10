@@ -171,6 +171,23 @@ def write_truth_table(rows):
     write_table("tab_truth.tex", lines)
 
 
+def write_upgrade_table(assumed, upgraded):
+    quantities = [
+        ("Pointing error, mean [deg]", "pointing_mean_deg"),
+        ("Pointing error, 99.7th percentile [deg] (R1)", "pointing_p997_deg"),
+        ("Jitter, mean [deg/s] (R2)", "jitter_mean_deg_s"),
+        ("Jitter, worst seed [deg/s]", "jitter_worst_deg_s"),
+        ("Estimation error, 99.7th percentile [deg] (R4)", "estimate_p997_deg"),
+        ("Filter 3$\\sigma$ after 10 min [deg]", "filter_3sigma_600s_deg"),
+    ]
+    lines = ["\\begin{tabular}{lrr}", "\\toprule",
+             "Quantity & Assumed sensors & Better sensors, softer gain \\\\", "\\midrule"]
+    for label, key in quantities:
+        lines.append(f"{label} & {assumed[key]:.3f} & {upgraded[key]:.3f} \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write_table("tab_upgrade.tex", lines)
+
+
 def write_desat_table(d):
     w = ", ".join(f"{abs(x):.0f}" for x in d["wheel_speed_end_rads"])
     write_table("tab_desat.tex", [
@@ -238,6 +255,9 @@ def main():
     write_main_table(rows)
     write_truth_table(truth_rows)
     write_desat_table(desat)
+    assumed = monte_carlo()
+    upgraded = monte_carlo(**UPGRADE)
+    write_upgrade_table(assumed, upgraded)
 
     detected = int(np.argmax(Hf["n_live"] < 4))
     numbers = dict(
@@ -250,8 +270,8 @@ def main():
         audit_shipped=momentum_audit(H_shipped),
         audit_corrected=momentum_audit(H_corrected),
         filter=filter_errors(Hp),
-        monte_carlo=monte_carlo(),
-        monte_carlo_upgraded=monte_carlo(**UPGRADE),
+        monte_carlo=assumed,
+        monte_carlo_upgraded=upgraded,
         eclipse_35min=dict(filter_3sigma_deg=float(three_sigma_deg(H_eclipse)[-1]),
                            peak_err_deg=float(np.max(estimate_error_deg(H_eclipse)[in_eclipse]))),
         lqr=TwoModeLQR(Hp["params"]).closed_loop_summary(),
