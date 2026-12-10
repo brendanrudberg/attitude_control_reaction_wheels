@@ -1,6 +1,6 @@
 """Parameters for the CubeSat ADCS simulation. SI units unless noted.
 
-Component values cite a datasheet in documents/ where one covers them. Values
+Component values cite a datasheet where one covers them. Values
 marked [ASSUMED] have no datasheet source.
 """
 import numpy as np
