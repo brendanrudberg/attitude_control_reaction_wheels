@@ -52,7 +52,7 @@ T_SETTLE = 6.0
 ZETA     = 0.707
 
 # Sensors (noise params in one place) [ASSUMED, CubeSat-class]
-GYRO_ARW   = np.deg2rad(0.15)/60.0   # angle random walk [rad/s/sqrt(Hz)]  (0.15 deg/sqrt(hr))
+GYRO_ARW   = np.deg2rad(0.15)/60.0   # angle random walk [rad/s/sqrt(Hz)]  (0.15 deg/sqrt(hr), Paluszek Table 11.2)
 GYRO_RRW   = np.deg2rad(0.3)/3600.0  # rate random walk (bias instab.) [rad/s^2/sqrt(Hz)]
 GYRO_BIAS0 = np.deg2rad(np.array([0.5,-0.4,0.3]))  # initial gyro bias [rad/s]
 SUN_NOISE  = np.deg2rad(0.1)         # sun-sensor measurement noise [rad]
@@ -139,15 +139,17 @@ def build_params(controller=None, estimator=None, wheels=None, desat=None,
         t_failure=t_failure, failure_duration=failure_duration,
         roll=ROLL_DESIRED, pitch=PITCH_DESIRED, yaw=YAW_DESIRED,
         T_settle=T_SETTLE, zeta=ZETA,
-        # LQR tuning knobs (Bryson normalizers / control weights)
+        # LQR weights (largest acceptable values) and mode-switch thresholds
         rho_slew=0.1, theta_slew=1.2, rho_fine=1.0, theta_fine=0.02, theta_int=0.05,
+        enter_fine_deg=5.0, enter_fine_rate=0.02, exit_fine_deg=15.0,
         # sensors
         gyro_arw=GYRO_ARW, gyro_rrw=GYRO_RRW, gyro_bias0=GYRO_BIAS0,
         sun_noise=SUN_NOISE, mag_noise=MAG_NOISE,
         # magnetorquer / orbit
         mtq_dipole_max=MTQ_DIPOLE_MAX, desat_gain=DESAT_GAIN,
         b_field_mag=B_FIELD_MAG, orbit_alt=ORBIT_ALT,
-        failure_enabled=False, seed=0,
+        failure_enabled=False, seed=0, eclipse_window=None,
+        w_rw0=np.zeros(4),
         # fault tolerance: FDIR reallocates onto healthy wheels; torque_margin
         # derates wheels while all four are healthy to keep failover headroom
         fdir=(controller == "lqr"), torque_margin=1.0,

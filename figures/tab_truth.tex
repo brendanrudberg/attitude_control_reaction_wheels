@@ -1,8 +1,10 @@
-\begin{tabular}{lrrrr}
+\begin{tabular}{llrrrr}
 \toprule
-Feedback & $t_s$ [s] & SS err [deg] & jitter [deg/s] & est err [deg] \\
+Controller & Feedback & $t_s$ [s] & SS err [deg] & jitter [deg/s] & est err [deg] \\
 \midrule
-True state & 5.80 & 0.000 & 0.000 & -- \\
-MEKF estimate & 5.80 & 0.009 & 0.030 & 0.089 \\
+Proposed & True state & 5.8 & 0.000 & 0.000 & -- \\
+Proposed & MEKF estimate & 5.8 & 0.037 & 0.032 & 0.034 \\
+Baseline & True state & 6.0 & 0.000 & 0.000 & -- \\
+Baseline & MEKF estimate & 5.9 & 0.033 & 0.017 & 0.035 \\
 \bottomrule
 \end{tabular}

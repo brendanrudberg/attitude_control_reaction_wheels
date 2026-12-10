@@ -1,15 +1,15 @@
 {
-  "rows": [
+  "main": [
     [
       "Nominal slew",
       "Baseline (cascaded)",
       {
-        "settle_s": 6.1000000000000005,
-        "ss_err_deg": 4.409974119790395e-14,
-        "jitter_deg_s": 4.1583914378032956e-14,
-        "peak_wheel_rads": 194.85655730455096,
+        "settle_s": 6.0,
+        "ss_err_deg": 5.760229518711623e-14,
+        "jitter_deg_s": 5.4316044367478037e-14,
+        "peak_wheel_rads": 189.2811271649084,
         "peak_tau_mNm": 0.23,
-        "peak_Hw_mNms": 0.8963661109449144,
+        "peak_Hw_mNms": 0.9465451396482821,
         "est_err_deg": null
       }
     ],
@@ -18,104 +18,273 @@
       "Proposed (LQR+MEKF)",
       {
         "settle_s": 5.800000000000001,
-        "ss_err_deg": 0.008585406393819632,
-        "jitter_deg_s": 0.03019624803700989,
-        "peak_wheel_rads": 185.73520238280074,
+        "ss_err_deg": 0.03657720175784005,
+        "jitter_deg_s": 0.03241216659576075,
+        "peak_wheel_rads": 184.73114189049681,
         "peak_tau_mNm": 0.23000000000000004,
-        "peak_Hw_mNms": 0.7927046951112054,
-        "est_err_deg": 0.08893229601704764
+        "peak_Hw_mNms": 0.7881160765853932,
+        "est_err_deg": 0.034448741178213095
       }
     ],
     [
       "Single-wheel failure",
       "Baseline (cascaded)",
-      {
-        "settle_s": 7.300000000000001,
-        "ss_err_deg": 4.4262073086119205e-13,
-        "jitter_deg_s": 5.478723609948217e-13,
-        "peak_wheel_rads": 228.76970937671857,
-        "peak_tau_mNm": 0.23,
-        "peak_Hw_mNms": 0.7786328271710813,
-        "est_err_deg": null
-      }
-    ],
-    [
-      "Single-wheel failure",
-      "Proposed (LQR+MEKF)",
-      {
-        "settle_s": 9.0,
-        "ss_err_deg": 0.008531755663156006,
-        "jitter_deg_s": 0.030107580784254052,
-        "peak_wheel_rads": 253.89322389339554,
-        "peak_tau_mNm": 0.23000000000000004,
-        "peak_Hw_mNms": 0.6885257814456278,
-        "est_err_deg": 0.08640897966807487
-      }
-    ],
-    [
-      "+20\\% inertia",
-      "Baseline (cascaded)",
-      {
-        "settle_s": 7.200000000000001,
-        "ss_err_deg": 5.523209720951784e-14,
-        "jitter_deg_s": 5.208118548752271e-14,
-        "peak_wheel_rads": 219.84884320827948,
-        "peak_tau_mNm": 0.23,
-        "peak_Hw_mNms": 1.0073736297762705,
-        "est_err_deg": null
-      }
-    ],
-    [
-      "+20\\% inertia",
-      "Proposed (LQR+MEKF)",
       {
         "settle_s": 7.9,
-        "ss_err_deg": 0.00885981426737004,
-        "jitter_deg_s": 0.028404948872707343,
-        "peak_wheel_rads": 210.56429620219404,
+        "ss_err_deg": 4.117211176064115e-13,
+        "jitter_deg_s": 4.647710281706961e-13,
+        "peak_wheel_rads": 241.78345997532517,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 0.7587793101542929,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "Single-wheel failure",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 8.9,
+        "ss_err_deg": 0.03613455393206954,
+        "jitter_deg_s": 0.0321235039046355,
+        "peak_wheel_rads": 252.6169393739423,
         "peak_tau_mNm": 0.23000000000000004,
-        "peak_Hw_mNms": 0.8985372364177108,
-        "est_err_deg": 0.08563875018420913
+        "peak_Hw_mNms": 0.6849473997059703,
+        "est_err_deg": 0.03402760613580561
+      }
+    ],
+    [
+      "+20\\% inertia",
+      "Baseline (cascaded)",
+      {
+        "settle_s": 7.1,
+        "ss_err_deg": 4.9885050948332776e-14,
+        "jitter_deg_s": 4.703903010056886e-14,
+        "peak_wheel_rads": 214.18476144751418,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 1.0604257273409101,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "+20\\% inertia",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 7.700000000000001,
+        "ss_err_deg": 0.0359017771620276,
+        "jitter_deg_s": 0.030416864501692727,
+        "peak_wheel_rads": 209.62861601934912,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.8942249038664599,
+        "est_err_deg": 0.03364298303953
+      }
+    ],
+    [
+      "$-$20\\% inertia",
+      "Baseline (cascaded)",
+      {
+        "settle_s": 3.8000000000000007,
+        "ss_err_deg": 4.9885050948332776e-14,
+        "jitter_deg_s": 4.7039133665601886e-14,
+        "peak_wheel_rads": 163.2918215425203,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 0.81846230895315,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "$-$20\\% inertia",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 4.5,
+        "ss_err_deg": 0.0376646484260784,
+        "jitter_deg_s": 0.034877197016793926,
+        "peak_wheel_rads": 157.63921369676981,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.6725845906519284,
+        "est_err_deg": 0.035634187873119866
+      }
+    ],
+    [
+      "Eclipse from 20 s",
+      "Proposed (LQR+MEKF)",
+      {
+        "settle_s": 5.800000000000001,
+        "ss_err_deg": 0.0876259805477357,
+        "jitter_deg_s": 0.026789860646455978,
+        "peak_wheel_rads": 184.73114189049681,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.7881160765853932,
+        "est_err_deg": 0.0865155904051826
       }
     ]
   ],
-  "truth_fed": {
-    "settle_s": 5.800000000000001,
-    "ss_err_deg": 6.997392995131701e-10,
-    "jitter_deg_s": 2.632516984340415e-10,
-    "peak_wheel_rads": 186.59101348808827,
-    "peak_tau_mNm": 0.23000000000000004,
-    "peak_Hw_mNms": 0.7901165518719334,
-    "est_err_deg": null
-  },
-  "est_fed": {
-    "settle_s": 5.800000000000001,
-    "ss_err_deg": 0.008585406393819632,
-    "jitter_deg_s": 0.03019624803700989,
-    "peak_wheel_rads": 185.73520238280074,
-    "peak_tau_mNm": 0.23000000000000004,
-    "peak_Hw_mNms": 0.7927046951112054,
-    "est_err_deg": 0.08893229601704764
-  },
+  "truth_vs_estimate": [
+    [
+      "Proposed",
+      "True state",
+      {
+        "settle_s": 5.800000000000001,
+        "ss_err_deg": 6.997392995131701e-10,
+        "jitter_deg_s": 2.632516984340415e-10,
+        "peak_wheel_rads": 186.59101348808827,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.7901165518719334,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "Proposed",
+      "MEKF estimate",
+      {
+        "settle_s": 5.800000000000001,
+        "ss_err_deg": 0.03657720175784005,
+        "jitter_deg_s": 0.03241216659576075,
+        "peak_wheel_rads": 184.73114189049681,
+        "peak_tau_mNm": 0.23000000000000004,
+        "peak_Hw_mNms": 0.7881160765853932,
+        "est_err_deg": 0.034448741178213095
+      }
+    ],
+    [
+      "Baseline",
+      "True state",
+      {
+        "settle_s": 6.0,
+        "ss_err_deg": 5.760229518711623e-14,
+        "jitter_deg_s": 5.4316044367478037e-14,
+        "peak_wheel_rads": 189.2811271649084,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 0.9465451396482821,
+        "est_err_deg": null
+      }
+    ],
+    [
+      "Baseline",
+      "MEKF estimate",
+      {
+        "settle_s": 5.9,
+        "ss_err_deg": 0.03254972902160241,
+        "jitter_deg_s": 0.016504488259026343,
+        "peak_wheel_rads": 187.74670293858594,
+        "peak_tau_mNm": 0.23,
+        "peak_Hw_mNms": 0.9505400577868434,
+        "est_err_deg": 0.034563406749177794
+      }
+    ]
+  ],
   "desat": {
+    "n_orbits": 3,
     "Hw_start_mNms": 0.9664549825862755,
-    "Hw_end_mNms": 0.032520482507740756,
-    "drop_pct": 96.63507529127591,
-    "peak_pt_deg": 0.0008214960956874311,
-    "peak_dipole": 0.014695038227466883,
-    "n_orbits": 3.0
+    "Hw_end_mNms": 0.012482268216035933,
+    "drop_pct": 98.70844804559516,
+    "wheel_speed_end_rads": [
+      75.16240016359049,
+      72.05866992094387,
+      69.8122067883793,
+      72.96672312708591
+    ],
+    "peak_pt_deg": 0.000821587176074209,
+    "peak_dipole": 0.015522224600322458
   },
-  "figs": {
-    "overview_proposed": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_proposed.pdf",
-    "momentum_baseline": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\momentum_baseline.pdf",
-    "pointing_modes": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\pointing_modes.pdf",
-    "estimator": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\estimator.pdf",
-    "overview_failure": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\overview_failure.pdf",
-    "desat": "C:\\Users\\rudbe\\projects\\attitude_control_reaction_wheels\\figures\\desat.pdf"
+  "slew_angle_deg": 96.71771346418042,
+  "fault_detection_s": 0.40000000000000013,
+  "failure_without_fdir": {
+    "settle_s": 17.2,
+    "ss_err_deg": 0.04655504246027361,
+    "jitter_deg_s": 0.03080498333509843,
+    "peak_wheel_rads": 213.34863118432443,
+    "peak_tau_mNm": 0.23000000000000004,
+    "peak_Hw_mNms": 0.6534911555701719,
+    "est_err_deg": 0.04427675545618166
   },
-  "fdir": {
-    "detect_time_s": 0.40000000000000013,
-    "n_live_end": 3
+  "half_torque_settle_s": 10.4,
+  "step_check": {
+    "0.1": {
+      "baseline_settle_s": 6.0,
+      "proposed_settle_s": 5.800000000000001
+    },
+    "0.05": {
+      "baseline_settle_s": 5.75,
+      "proposed_settle_s": 5.800000000000001
+    },
+    "0.025": {
+      "baseline_settle_s": 5.65,
+      "proposed_settle_s": 5.8500000000000005
+    }
   },
-  "req_point_deg": 0.1
+  "audit_shipped": {
+    "peak_tau_sum": 0.027297247340373282,
+    "peak_H": 0.006087974707549157
+  },
+  "audit_corrected": {
+    "peak_tau_sum": 0.0,
+    "peak_H": 1.483139475029443e-05
+  },
+  "filter": {
+    "att_start_deg": 0.9507284754570219,
+    "att_end_deg": 0.02193224448831997,
+    "bias_start_deg_s": 0.7071067811865475,
+    "bias_end_deg_s": 0.003493624976620684
+  },
+  "monte_carlo": {
+    "pointing_mean_deg": 0.07532702690698743,
+    "pointing_p997_deg": 0.27611096551071185,
+    "estimate_mean_deg": 0.07485139977119595,
+    "estimate_p997_deg": 0.2701310735412384,
+    "jitter_mean_deg_s": 0.033877458462046914,
+    "jitter_worst_deg_s": 0.047144804411372074,
+    "settle_min_s": 5.7,
+    "settle_max_s": 5.800000000000001,
+    "fraction_inside_3sigma": 0.9956111111111111,
+    "filter_3sigma_60s_deg": 0.24338330154770155,
+    "filter_3sigma_600s_deg": 0.15408368010593
+  },
+  "monte_carlo_upgraded": {
+    "pointing_mean_deg": 0.03018669602794126,
+    "pointing_p997_deg": 0.09863352859258495,
+    "estimate_mean_deg": 0.02981649204374034,
+    "estimate_p997_deg": 0.09683266671698415,
+    "jitter_mean_deg_s": 0.0072071734834526805,
+    "jitter_worst_deg_s": 0.012130165187709261,
+    "settle_min_s": 5.9,
+    "settle_max_s": 6.0,
+    "fraction_inside_3sigma": 0.9962222222222223,
+    "filter_3sigma_60s_deg": 0.09095124385252598,
+    "filter_3sigma_600s_deg": 0.07341030167814208
+  },
+  "eclipse_35min": {
+    "filter_3sigma_deg": 13.879665425696773,
+    "peak_err_deg": 0.7422390548597826
+  },
+  "lqr": {
+    "slew": {
+      "poles": [
+        "-0.77+0.71j",
+        "-0.77-0.71j",
+        "-0.77+0.71j",
+        "-0.77-0.71j",
+        "-0.77+0.71j",
+        "-0.77-0.71j"
+      ],
+      "min_damping": 0.7336349886020838,
+      "settle_s": 5.188029151144966
+    },
+    "fine": {
+      "poles": [
+        "-3.23+3.24j",
+        "-3.23-3.24j",
+        "-3.23+3.24j",
+        "-3.23-3.24j",
+        "-3.23+3.24j",
+        "-3.23-3.24j",
+        "-0.40+0.00j",
+        "-0.40+0.00j",
+        "-0.40+0.00j"
+      ],
+      "min_damping": 0.7058985851168047,
+      "settle_s": 10.000260680100626
+    },
+    "u_max_Nm": 0.0005311622476544557,
+    "omega_cap_rad_s": 3.2253865643313127
+  }
 }

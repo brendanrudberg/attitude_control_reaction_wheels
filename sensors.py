@@ -5,7 +5,8 @@ Frames: quat_to_dcm(q) maps body->inertial (as used by the repo's plotting), so
 A(q) = quat_to_dcm(q).T maps an inertial reference vector into the body frame.
 A sun sensor measures one body-frame unit vector; in eclipse it is unavailable,
 so the magnetometer (a second, non-parallel reference) is needed for full 3-axis
-attitude. All noise parameters live in config.py.
+attitude. The two references are fixed inertial directions. All noise parameters
+live in config.py.
 """
 import numpy as np
 from math_functions import quat_to_dcm
@@ -25,7 +26,7 @@ class SensorSuite:
         self.gyro_sigma = p["gyro_arw"] / np.sqrt(p["dt"])   # discrete gyro white noise [rad/s]
         self.sun_sigma = p["sun_noise"]
         self.mag_sigma = p["mag_noise"]
-        self.eclipse_window = p.get("eclipse_window", None)
+        self.eclipse_window = p["eclipse_window"]
 
     def _in_eclipse(self, t):
         w = self.eclipse_window

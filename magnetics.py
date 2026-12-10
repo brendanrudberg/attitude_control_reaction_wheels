@@ -11,19 +11,23 @@ field along a circular polar LEO orbit, rotated into the body frame with the tru
 attitude.
 """
 import numpy as np
+from config import MU_EARTH, R_EARTH
 from math_functions import quat_to_dcm
 
 
+def orbit_period(p):
+    """Circular orbit period [s]."""
+    return 2.0 * np.pi * np.sqrt((p["orbit_alt"] + R_EARTH)**3 / MU_EARTH)
+
+
 def dipole_field_inertial(t, p):
-    """Non-tilted dipole along a circular polar orbit, inertial frame [T]."""
-    r = p["orbit_alt"] + 6.371e6
-    n = np.sqrt(3.986e14 / r**3)          # orbital rate [rad/s]
-    u = n * t                              # argument of latitude
-    scale = p["b_field_mag"] * (6.371e6 / r)**3
-    bx = -2.0 * np.sin(u)
-    by = 0.0 * u
-    bz = np.cos(u)
-    return scale * np.array([bx, by, bz])
+    """Non-tilted dipole along a circular polar orbit in the x-z plane, inertial frame [T]."""
+    r = p["orbit_alt"] + R_EARTH
+    u = 2.0 * np.pi * t / orbit_period(p)  # argument of latitude [rad]
+    scale = p["b_field_mag"] * (R_EARTH / r)**3
+    r_hat = np.array([np.cos(u), 0.0, np.sin(u)])
+    dipole = np.array([0.0, 0.0, -1.0])    # Earth's dipole points south
+    return scale * (3.0 * (dipole @ r_hat) * r_hat - dipole)
 
 
 class Desaturator:
@@ -40,10 +44,7 @@ class Desaturator:
         B_body = C.T @ B_in                     # inertial->body
         h_w = self.RW_axis @ (self.J_RW * w_rw)
 
-        b2 = B_body @ B_body
-        if b2 < 1e-18:
-            return np.zeros(3), B_body, np.zeros(3)
-        m = (self.k / b2) * np.cross(h_w, B_body)
+        m = (self.k / (B_body @ B_body)) * np.cross(h_w, B_body)
         m = np.clip(m, -self.m_max, self.m_max)
         tau = np.cross(m, B_body)
-        return tau, B_body, m
+        return tau, m
