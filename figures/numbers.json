@@ -204,6 +204,7 @@
   "assumed_sensors": {
     "pointing_p997_deg": 0.2708705543126287,
     "estimate_p997_deg": 0.26486430935563804,
+    "estimate_max_deg": 0.2826084240423257,
     "jitter_mean_deg_s": 0.033604430837664886,
     "jitter_worst_deg_s": 0.046770302532505845,
     "settle_max_s": 5.5,
@@ -212,6 +213,7 @@
   "better_sensors": {
     "pointing_p997_deg": 0.09826320695069353,
     "estimate_p997_deg": 0.09645843589291377,
+    "estimate_max_deg": 0.10285266751142343,
     "jitter_mean_deg_s": 0.007201463655361987,
     "jitter_worst_deg_s": 0.012116516465794779,
     "settle_max_s": 5.5,

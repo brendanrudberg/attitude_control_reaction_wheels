@@ -77,6 +77,7 @@ def monte_carlo(**settings):
     return dict(
         pointing_p997_deg=float(np.percentile(all_pointing, 99.7)),
         estimate_p997_deg=float(np.percentile(all_estimation, 99.7)),
+        estimate_max_deg=float(np.max(all_estimation)),
         jitter_mean_deg_s=float(np.mean(jitter)),
         jitter_worst_deg_s=float(np.max(jitter)),
         settle_max_s=float(np.max(settle)),
@@ -158,10 +159,10 @@ def write_truth_table(rows):
 
 def write_sensor_table(assumed, better):
     rows = [
-        ("R1: pointing error, 99.7th percentile [deg]", "0.1", "pointing_p997_deg"),
+        ("R1: pointing error, worst of 20 seeds [deg]", "0.1", "pointing_p997_deg"),
         ("R2: jitter, mean [deg/s]", "0.01", "jitter_mean_deg_s"),
-        ("R2: jitter, worst seed [deg/s]", "0.01", "jitter_worst_deg_s"),
-        ("R4: estimation error, 99.7th percentile [deg]", "0.1", "estimate_p997_deg"),
+        ("R2: jitter, worst of 20 seeds [deg/s]", "0.01", "jitter_worst_deg_s"),
+        ("R4: estimation error, worst of 20 seeds [deg]", "0.1", "estimate_p997_deg"),
     ]
     lines = ["\\begin{tabular}{lrrr}", "\\toprule",
              "Quantity & Limit & Assumed sensors & Better sensors \\\\", "\\midrule"]

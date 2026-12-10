@@ -11,7 +11,7 @@
 \usepackage{enumitem}
 
 \graphicspath{{figures/}}
-\sisetup{detect-all=true}
+\sisetup{mode=math}
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.7}
 \renewcommand{\textfraction}{0.08}
@@ -33,19 +33,20 @@ for the Orbit Corp 1U Earth-Observation CubeSat}}
 \noindent
 This report presents the attitude estimation and control software for a 1U
 CubeSat with four reaction wheels in a pyramid, magnetorquers, a three-axis gyro,
-a sun sensor, and an added magnetometer. The provided cascaded controller needs
-the true attitude, which no flight system has. The proposed design uses a two-mode
+a sun sensor, and an added magnetometer. The provided cascaded controller
+assumes the true attitude, which no flight system has. The proposed design uses a two-mode
 LQR fed by a multiplicative extended Kalman filter (MEKF), and adds wheel-fault
 detection and magnetorquer desaturation. Both
 designs flew the same 30 random slews with the same wheels. The mean settling time is
 \SI{5.7}{\second} for the proposed design and \SI{7.2}{\second} for the baseline. With a
 failed wheel it is \SI{7.5}{\second} against \SI{10.0}{\second}. With inertia
 \SI{20}{\percent} below the controller's value there is no gain in settling time. With the assumed sensors, the proposed design does not meet the
-pointing, jitter, and estimation requirements. The 99.7th-percentile pointing
-error is \SI{0.27}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
+pointing, jitter, and estimation requirements. The pointing
+error in the worst of 20 noise seeds is \SI{0.27}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
 magnetometer and gyro noise by three and softening the fine-pointing gain reduces
 it to \SI{0.098}{\degree}. Funding through CDR is recommended on the
-condition that the magnetometer error is reduced.
+condition that four open items are closed by CDR: sensors, radiation, power, and disturbance
+torques.
 \end{abstract}
 
 %======================================================================
@@ -88,11 +89,12 @@ from the simulation, not the estimate.
   stay within \SI{2}{\percent} of the slew angle.
 \item \textbf{Pointing error:} angle between the true and commanded attitude,
   averaged over the last \SI{5}{\second} of a \SI{60}{\second} run. R1 uses the
-  99.7th percentile over 20 noise seeds.
+  worst of 20 noise seeds. The value is the 99.7th percentile of the samples from all 20 runs,
+  and the worst seed sets it.
 \item \textbf{Jitter:} mean body rate over the same \SI{5}{\second}. R2 uses the
   average over 20 noise seeds.
 \item \textbf{Estimation error:} angle between the estimated and true attitude. R4
-  uses the 99.7th percentile over 20 noise seeds.
+  uses the worst of 20 noise seeds, calculated in the same way as R1.
 \item \textbf{Peak wheel speed and peak $H_w$:} $H_w$ is the magnitude of the net
   wheel momentum.
 \end{itemize}
@@ -120,7 +122,7 @@ the four wheels, and each wheel command is clipped at its own limit.
 
 The controller has five problems.
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-\item It needs the true quaternion.
+\item As provided, it assumes the true quaternion is known.
 \item The tuning parameters do not have their stated meaning. For a small error angle
   $a$ the loop is $\ddot{a}+5\omega_n\dot{a}+5\omega_n^2 a=0$. Its damping ratio is
   $\sqrt5/2=1.12$ for any value of $\zeta$.
@@ -138,8 +140,10 @@ body and on the wheels with the same sign. In a slew from rest the total momentu
 stay at zero, but it reaches \SI{6.1}{\milli\newton\metre\second}.
 
 With the plant corrected and 1U wheels fitted, the baseline completes the slew in
-\SI{6.0}{\second}. It also completes the off-nominal cases (Table~\ref{tab:main}). Its
-main weakness is that it depends on the true attitude.
+\SI{6.0}{\second}. It also completes the off-nominal cases (Table~\ref{tab:main}). As
+provided it assumes the true attitude. Section~\ref{sec:loop} shows that it also runs on the MEKF
+estimate. Its weaknesses are the mistuned gains, the per-wheel clipping, and the lack of fault
+detection and desaturation.
 
 %======================================================================
 \section{Hardware and sensor selection}
@@ -215,6 +219,8 @@ I\dot{\wv} = \vb{\tau}_{\mathrm{ext}} - \wv\times\!\big(I\wv + \vb{h}_w\big)
 where $\vb{h}_w$ is the wheel momentum in the body frame, $\vb{\tau}_w$ is the vector of
 wheel torques, $A_w$ holds the wheel axes in its rows, and $\vb{\tau}_{\mathrm{ext}}$ is the
 magnetorquer torque. The inertia is \SI{1.27e-3}{\kilo\gram\metre\squared} on each axis.
+Because it is equal on all axes, $\wv\times(I\wv)$ is zero, and the feedforward term in
+Section~\ref{sec:switching} cancels only $\wv\times\vb{h}_w$.
 The simulation uses fourth-order Runge--Kutta with a \SI{0.1}{\second} step. With this
 model, the momentum error in the slew of Section~\ref{sec:baseline} falls from
 \SI{6.1}{\milli\newton\metre\second} to \SI{0.015}{\milli\newton\metre\second}.
@@ -253,6 +259,7 @@ tuned by hand in simulation.
 \end{itemize}
 
 \subsection{Switching and saturation}
+\label{sec:switching}
 The controller enters fine mode when the error is below \SI{5}{\degree} and the rate is
 below \SI{0.02}{\radian\per\second}. It returns to slew mode above \SI{15}{\degree}. The gap
 between the two angles prevents repeated switching.
@@ -328,7 +335,8 @@ are inside the bounds.
 
 The error about the sun line is the largest, because only the \SI{1}{\degree} magnetometer
 measures it. The sun line is along the body $x$ axis at the start. After the slew it lies in the
-$y$--$z$ plane. The 99.7th-percentile estimation error is \SI{0.26}{\degree}, so R4 is not met.
+$y$--$z$ plane. The estimation error in the worst of 20 seeds is \SI{0.26}{\degree}, so R4 is
+not met.
 
 \begin{figure}[htbp]
 \centering
@@ -397,6 +405,7 @@ design settles sooner by at least one \SI{0.1}{\second} step.}
 \end{table}
 
 \subsection{True state and estimate in the loop}
+\label{sec:loop}
 Table~\ref{tab:truth} runs each controller first with the true state and then with the MEKF
 estimate. The estimate changes the settling time by \SI{0.1}{\second} or less. It raises the
 pointing error of the proposed design from zero to \SI{0.035}{\degree}. The estimation error in
@@ -418,7 +427,8 @@ these sensors.
 \label{sec:closing}
 Table~\ref{tab:sensors} gives the 20-seed results. The second case cuts the magnetometer and
 gyro noise by three and raises the fine-mode control weight from $\rho=1$ to $\rho=100$. R1 and
-R4 are then met with a margin of less than \SI{0.004}{\degree}. R2 is met on average, but the
+R4 are then met with a margin of less than \SI{0.004}{\degree}. These values are 99.7th
+percentiles. The highest single estimation error is \SI{0.103}{\degree}, which is above the limit. R2 is met on average, but the
 worst seed is above the limit. The slew settles within \SI{5.5}{\second} for every seed.
 
 The second case needs a gyro noise of $\SI{0.05}{\degree}/\sqrt{\mathrm{h}}$. The Epson
@@ -428,7 +438,8 @@ this case. The magnetometer part is not yet shown.
 
 \begin{table}[htbp]
 \centering
-\caption{Proposed design over 20 noise seeds, nominal slew.}
+\caption{Proposed design over 20 noise seeds, nominal slew. The R1 and R4 values are 99.7th
+percentiles of all samples, set by the worst seed.}
 \label{tab:sensors}
 \small
 \input{figures/tab_sensors.tex}
@@ -436,10 +447,12 @@ this case. The magnetometer part is not yet shown.
 
 \subsection{Where the proposed design is better}
 The proposed design settles sooner than the baseline in the nominal, failed-wheel, and
-high-inertia cases. It uses less peak wheel momentum in all four cases. It also includes the
-estimator needed to fly without the true attitude, detects a failed wheel, and can unload the
+high-inertia cases. It uses less peak wheel momentum in all four cases. It also detects a failed wheel and can unload the
 wheels. It does not settle sooner when the inertia is lower than expected. The comparison uses
 the baseline gains as provided. They were not retuned for the 1U wheels.
+
+The estimator is an addition to the system. Both controllers can use it
+(Table~\ref{tab:truth}), so it is not an advantage of the LQR over the baseline.
 
 %======================================================================
 \section{Magnetorquer desaturation (bonus)}
