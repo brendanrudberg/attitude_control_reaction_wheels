@@ -37,15 +37,15 @@ CubeSat with four reaction wheels in a pyramid, magnetorquers, a three-axis gyro
 a sun sensor, and an added magnetometer. The provided cascaded controller needs
 the true attitude, which no flight system has. The proposed design uses a two-mode
 LQR fed by a multiplicative extended Kalman filter (MEKF), and adds wheel-fault
-detection and magnetorquer desaturation. On a \SI{97}{\degree} slew with the same
-wheels, the proposed design settles in \SI{5.8}{\second} and the baseline in
-\SI{6.0}{\second}. The proposed design uses \SI{17}{\percent} less peak wheel
-momentum. The baseline settles faster with a failed wheel or a \SI{20}{\percent}
-inertia error. With the assumed sensors, the proposed design does not meet the
+detection and magnetorquer desaturation. Both
+designs flew the same 30 random slews with the same wheels. The mean settling time is
+\SI{5.7}{\second} for the proposed design and \SI{7.2}{\second} for the baseline. With a
+failed wheel it is \SI{7.5}{\second} against \SI{10.0}{\second}. With inertia
+\SI{20}{\percent} below the controller's value there is no gain in settling time. With the assumed sensors, the proposed design does not meet the
 pointing, jitter, and estimation requirements. The 99.7th-percentile pointing
-error is \SI{0.28}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
+error is \SI{0.27}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
 magnetometer and gyro noise by three and softening the fine-pointing gain reduces
-it to \SI{0.099}{\degree}. Funding through CDR is recommended on the condition that
+it to \SI{0.098}{\degree}. Funding through CDR is recommended on the condition that
 better sensors are selected.
 \end{abstract}
 
@@ -67,12 +67,12 @@ image centre by about \SI{870}{\metre} on the ground.
 \toprule
 ID & Requirement & Limit & Result & Status \\
 \midrule
-R1 & Pointing error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.28}{\degree} & not met \\
+R1 & Pointing error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.27}{\degree} & not met \\
 R2 & Jitter & $\le \SI{0.01}{\degree\per\second}$ & \SI{0.034}{\degree\per\second} & not met \\
-R3 & Slew of at least \SI{90}{\degree} & $\le \SI{60}{\second}$ & \SI{97}{\degree} in \SI{5.8}{\second} & met \\
-R4 & Estimation error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.27}{\degree} & not met \\
-R5 & Peak wheel speed & $< \SI{628}{\radian\per\second}$ & \SI{253}{\radian\per\second} & met \\
-R6 & Slew with one failed wheel & completes & settles in \SI{8.9}{\second} & met \\
+R3 & Slew of at least \SI{90}{\degree} & $\le \SI{60}{\second}$ & \SI{97}{\degree} in \SI{5.5}{\second} & met \\
+R4 & Estimation error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.26}{\degree} & not met \\
+R5 & Peak wheel speed & $< \SI{628}{\radian\per\second}$ & \SI{382}{\radian\per\second} & met \\
+R6 & Slew with one failed wheel & completes & settles in \SI{5.8}{\second} & met \\
 R7 & Spacecraft mass & $\le \SI{2.0}{\kilo\gram}$ & \SI{1.3}{\kilo\gram} (estimate) & met \\
 \bottomrule
 \end{tabular}
@@ -97,8 +97,8 @@ from the simulation, not the estimate.
 \end{itemize}
 
 Robustness means that the slew still completes, and the pointing error stays near its
-nominal value, in two off-nominal cases. In the first, wheel 1 fails at the start of
-the slew. In the second, the true inertia is \SI{20}{\percent} above the value the
+nominal value, in three off-nominal cases. In the first, wheel 1 fails at the start of
+the slew. In the other two, the true inertia is \SI{20}{\percent} above or below the value the
 controller uses.
 
 %======================================================================
@@ -137,7 +137,7 @@ body and on the wheels with the same sign. In a slew from rest the total momentu
 stay at zero, but it reaches \SI{6.1}{\milli\newton\metre\second}.
 
 With the plant corrected and 1U wheels fitted, the baseline completes the slew in
-\SI{6.0}{\second}. It also completes both off-nominal cases (Table~\ref{tab:main}). Its
+\SI{6.0}{\second}. It also completes the off-nominal cases (Table~\ref{tab:main}). Its
 main weakness is that it depends on the true attitude.
 
 %======================================================================
@@ -181,8 +181,9 @@ Total                 &   & $\sim$1300 & limit \SI{2000}{\gram} (R7) & \\
 \todo{Source needed: datasheets for all five components, including sensor noise, gyro
 bias drift, and power draw.}
 
-On these estimates the mass fits a 1U. The wheels stay below \SI{41}{\percent} of their
-maximum speed in every slew in this report. Power has not been budgeted, so feasibility is
+On these estimates the mass fits a 1U. The fastest wheel speed of the proposed design in this
+report is \SI{382}{\radian\per\second}, on a random slew with a failed wheel. This is
+\SI{61}{\percent} of the maximum. Power has not been budgeted, so feasibility is
 shown for mass and wheel capacity only.
 
 %======================================================================
@@ -226,9 +227,10 @@ The torque limit gives $u_{\max}=\SI{5.3e-4}{\newton\metre}$ about each axis. Th
 momentum gives a maximum body rate of \SI{3.2}{\radian\per\second}. The other values were
 tuned by hand in simulation.
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-\item \textbf{Slew mode} uses a maximum attitude error of \SI{1.2}{\radian} and
-  $\rho=0.1$. The closed-loop poles are $-0.77\pm0.71j$~rad/s. The damping ratio is 0.73
-  and the predicted settling time is \SI{5.2}{\second}.
+\item \textbf{Slew mode} uses a maximum attitude error of $\pi$~rad, the largest error possible,
+  and $\rho=0.02$. The closed-loop poles are $-0.83\pm0.51j$~rad/s. The damping ratio is 0.85
+  and the predicted settling time is \SI{4.8}{\second}. Lower damping made the failed-wheel slew
+  overshoot and settle later.
 \item \textbf{Fine mode} uses \SI{0.02}{\radian} and $\rho=1$, which gives a stiffer hold
   with poles at $-3.23\pm3.24j$~rad/s. It also feeds back the integral of $\vb{a}$, with a
   maximum value of 0.05~rad\,s and a pole at $-0.40$~rad/s. The integral is meant to remove
@@ -251,8 +253,8 @@ checked by simulation.
 A wheel is marked as failed when its speed does not follow its command for five steps in a
 row. The torque is then split among the other three wheels with their own pseudoinverse.
 When wheel 1 fails at the start of the slew, it is detected after \SI{0.4}{\second} and the
-slew settles in \SI{8.9}{\second}. Without detection the slew settles in
-\SI{17.2}{\second}. A wheel that fails while it has no torque command is not detected until
+slew settles in \SI{5.8}{\second}. Without detection the slew settles in
+\SI{12.1}{\second}. A wheel that fails while it has no torque command is not detected until
 it is commanded again.
 
 %======================================================================
@@ -301,7 +303,7 @@ are inside the bounds.
 
 The error about the sun line is the largest, because only the \SI{1}{\degree} magnetometer
 measures it. The sun line is along the body $x$ axis at the start. After the slew it lies in the
-$y$--$z$ plane. The 99.7th-percentile estimation error is \SI{0.27}{\degree}, so R4 is not met.
+$y$--$z$ plane. The 99.7th-percentile estimation error is \SI{0.26}{\degree}, so R4 is not met.
 
 \begin{figure}[htbp]
 \centering
@@ -314,15 +316,17 @@ $y$--$z$ plane. The 99.7th-percentile estimation error is \SI{0.27}{\degree}, so
 \section{Results}
 \label{sec:results}
 
-Both controllers fly the corrected plant with CW0017 wheels and the same \SI{97}{\degree}
-slew, commanded at $t=\SI{1}{\second}$. The baseline gets the true state, as it was designed.
+Both controllers fly the corrected plant with CW0017 wheels and the same slews, commanded at
+$t=\SI{1}{\second}$. The baseline gets the true state, as it was designed.
 The proposed design gets the MEKF estimate.
 
 \subsection{Baseline and proposed design}
-Table~\ref{tab:main} and Figure~\ref{fig:nominal} compare the two designs. On the nominal slew
-the settling times differ by \SI{0.2}{\second}, which is two simulation steps. This is too
-small to claim an improvement. The proposed design has a lower peak $H_w$ in all three cases.
-The reduction on the nominal slew is \SI{17}{\percent}.
+Table~\ref{tab:main} and Figure~\ref{fig:nominal} compare the two designs on the
+\SI{97}{\degree} slew. The proposed design settles \SI{2.1}{\second} sooner with a failed wheel
+and \SI{1.8}{\second} sooner with \SI{20}{\percent} more inertia. The nominal difference is
+\SI{0.5}{\second}. With \SI{20}{\percent} less inertia the baseline settles \SI{2.0}{\second}
+sooner. The proposed design has a lower peak $H_w$ in all four cases. The reduction on the
+nominal slew is \SI{25}{\percent}.
 
 \begin{table}[htbp]
 \centering
@@ -340,10 +344,9 @@ estimation error. The baseline goes to zero because it is given the true state.}
 \label{fig:nominal}
 \end{figure}
 
-Both designs complete the slew in the off-nominal cases. The baseline settles
-\SI{1.0}{\second} sooner with a failed wheel and \SI{0.6}{\second} sooner with
-\SI{20}{\percent} more inertia. The pointing error of the proposed design changes by
-\SI{0.001}{\degree} or less. Figure~\ref{fig:failure} shows the failed-wheel case.
+Both designs complete the slew in every case. The pointing error of the proposed design stays
+within \SI{0.002}{\degree} of its nominal value. Figure~\ref{fig:failure} shows the failed-wheel
+case.
 
 \begin{figure}[htbp]
 \centering
@@ -353,11 +356,26 @@ Right: wheel speeds of the proposed design. The other three wheels complete the 
 \label{fig:failure}
 \end{figure}
 
+One slew does not represent all slews, so both designs were also run on the same 30 random
+slews of \SI{35}{\degree} to \SI{175}{\degree}. Table~\ref{tab:slews} gives the results. The
+proposed design settles sooner on most slews in the nominal, failed-wheel, and high-inertia
+cases. With low inertia the mean settling times are equal. Its mean peak $H_w$ is 17 to
+\SI{24}{\percent} lower.
+
+\begin{table}[htbp]
+\centering
+\caption{Both designs on the same 30 random slews. ``Faster'' counts slews on which the proposed
+design settles sooner by at least one \SI{0.1}{\second} step.}
+\label{tab:slews}
+\small
+\input{figures/tab_slews.tex}
+\end{table}
+
 \subsection{True state and estimate in the loop}
 Table~\ref{tab:truth} runs each controller first with the true state and then with the MEKF
 estimate. The estimate changes the settling time by \SI{0.1}{\second} or less. It raises the
-pointing error of the proposed design from zero to \SI{0.037}{\degree}. The estimation error in
-that run is \SI{0.034}{\degree}, so the estimator sets the pointing accuracy.
+pointing error of the proposed design from zero to \SI{0.035}{\degree}. The estimation error in
+that run is \SI{0.033}{\degree}, so the estimator sets the pointing accuracy.
 
 The baseline has about half the jitter of the proposed design on the same estimate. Its gains
 are lower, so it passes less sensor noise to the wheels. The fine-mode gain is too high for
@@ -376,7 +394,7 @@ these sensors.
 Table~\ref{tab:sensors} gives the 20-seed results. The second case cuts the magnetometer and
 gyro noise by three and raises the fine-mode control weight from $\rho=1$ to $\rho=100$. R1 and
 R4 are then met with a margin of less than \SI{0.004}{\degree}. R2 is met on average, but the
-worst seed is above the limit. The slew settles within \SI{6.0}{\second} for every seed.
+worst seed is above the limit. The slew settles within \SI{5.5}{\second} for every seed.
 
 \begin{table}[htbp]
 \centering
@@ -387,10 +405,11 @@ worst seed is above the limit. The slew settles within \SI{6.0}{\second} for eve
 \end{table}
 
 \subsection{Where the proposed design is better}
-The proposed design has four advantages over the baseline. It includes the estimator needed to
-fly without the true attitude. It uses less peak wheel momentum. It detects a failed wheel. It
-can unload the wheels. The results do not show faster settling or lower sensitivity to inertia
-error.
+The proposed design settles sooner than the baseline in the nominal, failed-wheel, and
+high-inertia cases. It uses less peak wheel momentum in all four cases. It also includes the
+estimator needed to fly without the true attitude, detects a failed wheel, and can unload the
+wheels. It does not settle sooner when the inertia is lower than expected. The comparison uses
+the baseline gains as provided. They were not retuned for the 1U wheels.
 
 %======================================================================
 \section{Magnetorquer desaturation (bonus)}
@@ -448,12 +467,13 @@ The code needs Python 3.9 or later with \texttt{numpy}, \texttt{scipy}, and
 \begin{center}
 \texttt{python results.py}
 \end{center}
-runs every simulation in this report in about one minute. It writes the figures, the results
-tables, and \texttt{numbers.json} to \texttt{figures/}. The closed loop is in
+runs every simulation in this report in under two minutes. The figures, the results
+tables, and \texttt{numbers.json} are written to \texttt{figures/}. The closed loop is in
 \texttt{sim.py}, the controller in \texttt{lqr\_controller.py}, the estimator in
 \texttt{mekf.py}, and all parameters in \texttt{config.py}. The project is a fork of the
 baseline repository \cite{pinto2025repo}.
 
+\small
 \bibliographystyle{ieeetr}
 \bibliography{references}
 

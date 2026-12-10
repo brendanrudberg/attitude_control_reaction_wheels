@@ -80,13 +80,13 @@ PDR report. Written for the author, to defend or revisit before submission.
   The gain is applied to the **full** quaternion-error vector (`2·q_err[1:3]`),
   not the linearized small angle, so large slews stay bounded (vec part saturates
   near 1 at 90 deg half-angle).
-- **Slew tuning** `rho_slew = 0.1, theta_slew = 1.2` was chosen by a small sweep,
-  not derived. At `rho = 1.0` the slew is gentler but slower (7.9 s); at `rho`
-  below ~0.03 it gets *slower again* (overshoot pumps wheel speed). `rho = 0.1`
-  is the sweet spot: 5.8 s and peak wheel speed below the baseline. This is a
-  tuned operating point; it is not uniquely optimal.
-- Predicted vs simulated: slew pole gives Ts = 5.2 s, simulated 5.8 s. The agreement is
-  partly luck: the simulated slew is large-angle, saturated and switches gains.
+- **Slew tuning** `THETA_SLEW = pi, RHO_SLEW = 0.02` (was 1.2 and 0.1) was chosen by a
+  sweep, not derived. The old values gave damping 0.73, and the failed-wheel slew
+  overshot by about 11 deg and settled in 8.9 s. The new values give damping 0.85 and
+  5.8 s. The cost is the -20% inertia case: 5.8 s, was 4.5 s (baseline 3.8 s).
+- The gain was checked on a second set of 30 random slews (seed 999) not used for
+  tuning: faster than the baseline on 24, 26, 28 and 17 of 30 slews (nominal, failed
+  wheel, +20%, -20% inertia).
 - Fine-mode "predicted Ts ≈ 10 s" is dominated by the slow integral pole (-0.4).
   Attitude itself converges with the fast 4.6 rad/s pole pair; the integral only
   trims the residual. Do not quote 10 s as the pointing response time.

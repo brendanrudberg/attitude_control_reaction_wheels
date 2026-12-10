@@ -19,7 +19,7 @@ pip install numpy scipy matplotlib
 python results.py
 ```
 
-This takes about one minute. It writes the figures, the results tables, and
+This takes under two minutes. It writes the figures, the results tables, and
 `numbers.json` (the simulated numbers quoted in the report) to `figures/`.
 
 ## Build the report

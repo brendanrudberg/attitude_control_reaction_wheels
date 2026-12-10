@@ -33,8 +33,8 @@ ZETA = 0.707
 OMEGA_MAX = 2.0         # rate-command limit [rad/s]
 
 # LQR weights: largest acceptable values
-THETA_SLEW = 1.2        # attitude error, slew mode [rad]
-RHO_SLEW = 0.1          # control weight, slew mode
+THETA_SLEW = np.pi      # attitude error, slew mode [rad]
+RHO_SLEW = 0.02         # control weight, slew mode
 THETA_FINE = 0.02       # attitude error, fine mode [rad]
 RHO_FINE = 1.0          # control weight, fine mode
 THETA_INT = 0.05        # integral of attitude error, fine mode [rad.s]

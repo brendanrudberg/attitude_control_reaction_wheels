@@ -14,6 +14,7 @@ from magnetics import orbit_period
 from sim import run_sim
 
 N_SEEDS = 20
+N_SLEWS = 30
 
 BASELINE = dict(controller="baseline", estimator="truth")
 PROPOSED = dict(controller="lqr", estimator="mekf")
@@ -83,6 +84,38 @@ def monte_carlo(**settings):
     )
 
 
+def compare_random_slews(**settings):
+    """Fly both designs on the same N_SLEWS random slews."""
+    rng = np.random.default_rng(123)
+    roll = np.deg2rad(rng.uniform(-180, 180, N_SLEWS))
+    pitch = np.deg2rad(rng.uniform(-80, 80, N_SLEWS))
+    yaw = np.deg2rad(rng.uniform(-180, 180, N_SLEWS))
+    settle_base, settle_prop, Hw_base, Hw_prop, wheel_prop = [], [], [], [], []
+    faster = 0
+    for i in range(N_SLEWS):
+        slew = dict(roll=roll[i], pitch=pitch[i], yaw=yaw[i], t_total=30.0, seed=i)
+        base = run(BASELINE, **slew, **settings)
+        prop = run(PROPOSED, **slew, **settings)
+        settle_base.append(settling_time(base))
+        settle_prop.append(settling_time(prop))
+        Hw_base.append(np.max(base["Hw_mag"]) * 1e3)
+        Hw_prop.append(np.max(prop["Hw_mag"]) * 1e3)
+        wheel_prop.append(np.max(np.abs(prop["w_rw"])))
+        # count only differences of at least one 0.1 s step
+        if settle_prop[i] < settle_base[i] - 0.05:
+            faster += 1
+    return dict(
+        settle_base_s=float(np.mean(settle_base)),
+        settle_prop_s=float(np.mean(settle_prop)),
+        settle_worst_base_s=float(np.max(settle_base)),
+        settle_worst_prop_s=float(np.max(settle_prop)),
+        proposed_faster=faster,
+        peak_Hw_base_mNms=float(np.mean(Hw_base)),
+        peak_Hw_prop_mNms=float(np.mean(Hw_prop)),
+        peak_wheel_worst_prop_rads=float(np.max(wheel_prop)),
+    )
+
+
 def write_table(name, lines):
     with open(os.path.join(plotting.FIG_DIR, name), "w") as f:
         f.write("\n".join(lines))
@@ -97,6 +130,19 @@ def write_main_table(rows):
                      f"{m['peak_wheel_rads']:.1f} & {m['peak_Hw_mNms']:.3f} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     write_table("tab_main.tex", lines)
+
+
+def write_slews_table(rows):
+    lines = ["\\begin{tabular}{lrrrrr}", "\\toprule",
+             " & \\multicolumn{2}{c}{Mean $t_s$ [s]} & Proposed & "
+             "\\multicolumn{2}{c}{Mean peak $H_w$ [mN$\\cdot$m$\\cdot$s]} \\\\",
+             "Case & Baseline & Proposed & faster & Baseline & Proposed \\\\", "\\midrule"]
+    for case, m in rows:
+        lines.append(f"{case} & {m['settle_base_s']:.1f} & {m['settle_prop_s']:.1f} & "
+                     f"{m['proposed_faster']} of {N_SLEWS} & {m['peak_Hw_base_mNms']:.3f} & "
+                     f"{m['peak_Hw_prop_mNms']:.3f} \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    write_table("tab_slews.tex", lines)
 
 
 def write_truth_table(rows):
@@ -137,8 +183,18 @@ def main():
         ("Wheel 1 failed", "Proposed", metrics(prop_fail)),
         ("+20\\% inertia", "Baseline", metrics(run(BASELINE, inertia_scale=1.2))),
         ("+20\\% inertia", "Proposed", metrics(run(PROPOSED, inertia_scale=1.2))),
+        ("$-$20\\% inertia", "Baseline", metrics(run(BASELINE, inertia_scale=0.8))),
+        ("$-$20\\% inertia", "Proposed", metrics(run(PROPOSED, inertia_scale=0.8))),
     ]
     write_main_table(main_rows)
+
+    slew_rows = [
+        ("Nominal", compare_random_slews()),
+        ("Wheel 1 failed", compare_random_slews(t_failure=1.0)),
+        ("+20\\% inertia", compare_random_slews(inertia_scale=1.2)),
+        ("$-$20\\% inertia", compare_random_slews(inertia_scale=0.8)),
+    ]
+    write_slews_table(slew_rows)
 
     truth_rows = [
         ("Proposed", "True state", metrics(run(dict(controller="lqr", estimator="truth")))),
@@ -174,6 +230,7 @@ def main():
 
     numbers = dict(
         main=main_rows,
+        random_slews=slew_rows,
         truth_vs_estimate=truth_rows,
         assumed_sensors=assumed,
         better_sensors=better,
