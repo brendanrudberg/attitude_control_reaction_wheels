@@ -1,167 +1,102 @@
-"""
-Configuration for the CubeSat ADCS simulation.
+"""Parameters for the CubeSat ADCS simulation. SI units unless noted.
 
-All tunable parameters live here. run_sim consumes a flat params dict built by
-build_params() from the flags below, so the baseline behaviour is reproduced
-exactly when every flag is left at its baseline value.
-
-Flags: CONTROLLER (baseline|lqr), ESTIMATOR (truth|mekf), WHEELS (baseline|
-cw0017), DESAT (False|True), INERTIA (uniform|nonuniform).
-
-No reaction-wheel or magnetorquer datasheet is in documents/, so the CW0017 and
-magnetorquer numbers come from the project findings and are marked [FINDINGS] /
-[ASSUMED]. Sensor-noise magnitudes are typical CubeSat-class values [ASSUMED].
+Values marked [FINDINGS] come from the project notes and values marked [ASSUMED]
+are estimates. Neither has a datasheet in documents/.
 """
 import numpy as np
 
-# Top-level flags
-CONTROLLER = "baseline"   # "baseline" | "lqr"
-ESTIMATOR  = "truth"      # "truth"    | "mekf"
-WHEELS     = "baseline"   # "baseline" | "cw0017"
-DESAT      = False        # False      | True
-INERTIA    = "uniform"    # "uniform"  | "nonuniform"
-
-# Baseline spacecraft (original repo values, do not change)
-M_TOTAL = 2.6           # total CubeSat mass [kg]
-M_RW    = 0.13          # reaction wheel mass [kg]
-SIDE    = 0.1           # CubeSat side length [m]
-RW_OFFSET = 0.04        # distance of wheel mass from COM [m]
-
-J_RW_BASELINE = 0.5 * M_RW * (0.02**2)   # baseline rotor inertia, 0.02 m radius [kg.m^2]
-
-TAU_MAX_BASELINE = 0.007          # max torque per wheel [N.m]  (baseline)
-RPM_MAX_BASELINE = 8000.0         # max wheel speed [RPM]       (baseline)
-
-# Realistic 1U case: CubeSpace CW0017 reaction wheel
-# [FINDINGS] no datasheet in documents/; values from project findings
-M_RW_CW0017   = 0.060             # wheel mass [kg]                 [FINDINGS]
-TAU_MAX_CW0017 = 0.00023          # max torque per wheel [N.m]      [FINDINGS]
-H_RATED_CW0017 = 0.00177          # rated angular momentum [N.m.s]  [FINDINGS]
-RPM_MAX_CW0017 = 6000.0           # max wheel speed [RPM]           [ASSUMED]
-# Rotor spin inertia consistent with rated momentum at max speed:
-J_RW_CW0017 = H_RATED_CW0017 / (RPM_MAX_CW0017 * 2*np.pi/60)   # [kg.m^2]
-
-M_TOTAL_1U = 1.3                  # realistic 1U wet mass [kg]  (<2.0 kg limit) [FINDINGS]
-
-# Reaction wheel pyramid axes (4x3), normalized
-RW_AXES = np.array([[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]], dtype=float)
+# Wheel spin axes in the body frame, one per row
+RW_AXES = np.array([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], dtype=float)
 RW_AXES = np.array([v/np.linalg.norm(v) for v in RW_AXES])
 
-# Controller (baseline cascaded)
-T_SETTLE = 6.0
-ZETA     = 0.707
+SIDE = 0.1              # CubeSat side length [m]
+RW_OFFSET = 0.04        # distance of each wheel from the centre of mass [m]
 
-# Sensors (noise params in one place) [ASSUMED, CubeSat-class]
-GYRO_ARW   = np.deg2rad(0.15)/60.0   # angle random walk [rad/s/sqrt(Hz)]  (0.15 deg/sqrt(hr), Paluszek Table 11.2)
-GYRO_RRW   = np.deg2rad(0.3)/3600.0  # rate random walk (bias instab.) [rad/s^2/sqrt(Hz)]
-GYRO_BIAS0 = np.deg2rad(np.array([0.5,-0.4,0.3]))  # initial gyro bias [rad/s]
-SUN_NOISE  = np.deg2rad(0.1)         # sun-sensor measurement noise [rad]
-MAG_NOISE  = np.deg2rad(1.0)         # magnetometer measurement noise [rad]
+# Original repo spacecraft and wheels
+M_TOTAL_ORIGINAL = 2.6                              # [kg]
+M_RW_ORIGINAL = 0.13                                # [kg]
+J_RW_ORIGINAL = 0.5 * M_RW_ORIGINAL * (0.02**2)     # 0.02 m rotor radius [kg.m^2]
+TAU_MAX_ORIGINAL = 0.007                            # [N.m]
+RPM_MAX_ORIGINAL = 8000.0
 
-# Magnetorquer (bonus desaturation) [ASSUMED / FINDINGS]
-MTQ_DIPOLE_MAX = 0.2                 # max magnetic dipole per axis [A.m^2]  [ASSUMED]
-DESAT_GAIN     = 5.0e-4              # cross-product control gain k [1/s] [ASSUMED]
-B_FIELD_MAG    = 3.12e-5             # mean geomagnetic field at Earth's surface [T] [ASSUMED]
+# 1U spacecraft with CubeSpace CW0017 wheels
+M_TOTAL_1U = 1.3                # [kg]                          [FINDINGS]
+M_RW_CW0017 = 0.060             # [kg]                          [FINDINGS]
+TAU_MAX_CW0017 = 0.00023        # [N.m]                         [FINDINGS]
+H_RATED_CW0017 = 0.00177        # rated momentum [N.m.s]        [FINDINGS]
+RPM_MAX_CW0017 = 6000.0         #                               [ASSUMED]
+J_RW_CW0017 = H_RATED_CW0017 / (RPM_MAX_CW0017 * 2*np.pi/60)    # [kg.m^2]
 
-# Orbit (for magnetic field model, bonus)
-ORBIT_ALT   = 500e3                  # circular LEO altitude [m]   [ASSUMED]
-R_EARTH     = 6.371e6                # Earth radius [m]
-MU_EARTH    = 3.986e14               # Earth gravitational parameter [m^3/s^2]
+# Baseline cascaded controller
+T_SETTLE = 6.0          # [s]
+ZETA = 0.707
+OMEGA_MAX = 2.0         # rate-command limit [rad/s]
 
-# Simulation
-DT        = 0.1
-T_TOTAL   = 10
-T_COMMAND = 1.0
-T_FAILURE = 2.0
-FAILURE_DURATION = 4.0
+# LQR weights: largest acceptable values
+THETA_SLEW = 1.2        # attitude error, slew mode [rad]
+RHO_SLEW = 0.1          # control weight, slew mode
+THETA_FINE = 0.02       # attitude error, fine mode [rad]
+RHO_FINE = 1.0          # control weight, fine mode
+THETA_INT = 0.05        # integral of attitude error, fine mode [rad.s]
 
-ROLL_DESIRED  = np.deg2rad(20)
-PITCH_DESIRED = np.deg2rad(90)
-YAW_DESIRED   = np.deg2rad(60)
+# LQR mode switching
+ENTER_FINE_ANGLE = np.deg2rad(5.0)      # [rad]
+ENTER_FINE_RATE = 0.02                  # [rad/s]
+EXIT_FINE_ANGLE = np.deg2rad(15.0)      # [rad]
+
+# Sensors
+GYRO_ARW = np.deg2rad(0.15)/60.0        # angle random walk [rad/s/sqrt(Hz)], Paluszek Table 11.2
+GYRO_RRW = np.deg2rad(0.3)/3600.0       # bias drift [rad/s^2/sqrt(Hz)]         [ASSUMED]
+GYRO_BIAS0 = np.deg2rad(np.array([0.5, -0.4, 0.3]))     # initial bias [rad/s]  [ASSUMED]
+SUN_NOISE = np.deg2rad(0.1)             # noise per axis [rad]                  [ASSUMED]
+MAG_NOISE = np.deg2rad(1.0)             # noise per axis [rad]                  [ASSUMED]
+
+# Magnetorquers and orbit
+MTQ_DIPOLE_MAX = 0.2    # per axis [A.m^2]                          [ASSUMED]
+DESAT_GAIN = 5.0e-4     # [1/s]
+B_FIELD_MAG = 3.12e-5   # field at the equator on the surface [T]   [ASSUMED]
+ORBIT_ALT = 500e3       # circular orbit altitude [m]               [ASSUMED]
+R_EARTH = 6.371e6       # [m]
+MU_EARTH = 3.986e14     # [m^3/s^2]
 
 
-def _inertia(mode, I_uniform):
-    """Return spacecraft bus inertia matrix for the chosen mode."""
-    if mode == "uniform":
-        return I_uniform.copy()
-    # Non-uniform: distinct principal moments around the uniform scalar.
-    s = I_uniform[0, 0]
-    return np.diag([1.15*s, 1.0*s, 0.85*s])
-
-
-def build_params(controller=None, estimator=None, wheels=None, desat=None,
-                 inertia=None, **overrides):
-    """
-    Build a flat params dict from the flags. Any flag can be overridden per
-    call (used by the results driver to sweep scenarios) and any extra keyword
-    overrides a resulting entry (e.g. inertia_scale for the +/-20% case).
-    """
-    controller = CONTROLLER if controller is None else controller
-    estimator  = ESTIMATOR  if estimator  is None else estimator
-    wheels     = WHEELS     if wheels     is None else wheels
-    desat      = DESAT      if desat      is None else desat
-    inertia    = INERTIA    if inertia    is None else inertia
-
-    if wheels == "cw0017":
-        m_total = M_TOTAL_1U
-        m_rw    = M_RW_CW0017
-        tau_max = TAU_MAX_CW0017
-        rpm_max = RPM_MAX_CW0017
-        j_rw    = J_RW_CW0017
-    else:
-        m_total = M_TOTAL
-        m_rw    = M_RW
-        tau_max = TAU_MAX_BASELINE
-        rpm_max = RPM_MAX_BASELINE
-        j_rw    = J_RW_BASELINE
-
-    # Bus inertia for this mass (uniform cube + wheel offsets), then mode.
-    i_bus = (1/12) * (m_total - 4*m_rw) * SIDE**2 * np.eye(3)
-    i_off = m_rw * RW_OFFSET**2 * np.eye(3)
-    I_uniform = i_bus + 4*i_off
-    I_mat = _inertia(inertia, I_uniform)
-
-    w_rw_max = rpm_max * 2*np.pi/60.0
-
-    # Realistic CW0017 wheels have ~30x less torque, so slews take much longer.
-    t_total = T_TOTAL if wheels == "baseline" else 60.0
-    t_failure = T_FAILURE if wheels == "baseline" else 10.0
-    failure_duration = FAILURE_DURATION if wheels == "baseline" else 20.0
-
+def build_params(**settings):
+    """Return the parameters of one run. Keyword arguments replace the defaults."""
     p = dict(
-        controller=controller, estimator=estimator, wheels=wheels,
-        desat=desat, inertia=inertia,
-        I=I_mat, I_inv=np.linalg.inv(I_mat),
-        I_true=I_mat.copy(), I_true_inv=np.linalg.inv(I_mat),
-        J_RW=j_rw, TAU_MAX=tau_max, W_RW_MAX=w_rw_max,
-        RW_AXES=RW_AXES,
-        dt=DT, t_total=t_total, t_command=T_COMMAND,
-        t_failure=t_failure, failure_duration=failure_duration,
-        roll=ROLL_DESIRED, pitch=PITCH_DESIRED, yaw=YAW_DESIRED,
-        T_settle=T_SETTLE, zeta=ZETA,
-        # LQR weights (largest acceptable values) and mode-switch thresholds
-        rho_slew=0.1, theta_slew=1.2, rho_fine=1.0, theta_fine=0.02, theta_int=0.05,
-        enter_fine_deg=5.0, enter_fine_rate=0.02, exit_fine_deg=15.0,
-        # sensors
-        gyro_arw=GYRO_ARW, gyro_rrw=GYRO_RRW, gyro_bias0=GYRO_BIAS0,
-        sun_noise=SUN_NOISE, mag_noise=MAG_NOISE,
-        # magnetorquer / orbit
-        mtq_dipole_max=MTQ_DIPOLE_MAX, desat_gain=DESAT_GAIN,
-        b_field_mag=B_FIELD_MAG, orbit_alt=ORBIT_ALT,
-        failure_enabled=False, seed=0, eclipse_window=None,
-        w_rw0=np.zeros(4),
-        # fault tolerance: FDIR reallocates onto healthy wheels; torque_margin
-        # derates wheels while all four are healthy to keep failover headroom
-        fdir=(controller == "lqr"), torque_margin=1.0,
-        # plant bookkeeping: baseline reproduces the original repo exactly
-        plant=("baseline" if controller == "baseline" else "fixed"),
-        align_err=(controller == "baseline"),
+        controller="lqr",       # "baseline" or "lqr"
+        estimator="mekf",       # "truth" or "mekf"
+        wheels="cw0017",        # "original" or "cw0017"
+        plant="corrected",      # "original" or "corrected"
+        fault_detection=True,   # used by the LQR design only
+        desat=False,
+        dt=0.1,                 # [s]
+        t_total=60.0,           # [s]
+        t_command=1.0,          # time of the slew command [s]
+        t_failure=None,         # time wheel 1 fails for good [s]
+        roll=np.deg2rad(20), pitch=np.deg2rad(90), yaw=np.deg2rad(60),
+        w_rw0=np.zeros(4),      # initial wheel speeds [rad/s]
+        inertia_scale=1.0,      # true inertia / controller inertia
+        gyro_arw=GYRO_ARW,
+        mag_noise=MAG_NOISE,
+        rho_fine=RHO_FINE,
+        seed=0,
     )
-    p.update(overrides)
-    # +/-20% inertia robustness: perturb the TRUE plant inertia only; the
-    # controller keeps its nominal model, so this is a real model mismatch.
-    if "inertia_scale" in overrides:
-        s = overrides["inertia_scale"]
-        p["I_true"] = I_mat * s
-        p["I_true_inv"] = np.linalg.inv(p["I_true"])
+    p.update(settings)
+
+    if p["wheels"] == "cw0017":
+        m_total, m_rw = M_TOTAL_1U, M_RW_CW0017
+        p["TAU_MAX"] = TAU_MAX_CW0017
+        p["J_RW"] = J_RW_CW0017
+        p["W_RW_MAX"] = RPM_MAX_CW0017 * 2*np.pi/60.0
+    else:
+        m_total, m_rw = M_TOTAL_ORIGINAL, M_RW_ORIGINAL
+        p["TAU_MAX"] = TAU_MAX_ORIGINAL
+        p["J_RW"] = J_RW_ORIGINAL
+        p["W_RW_MAX"] = RPM_MAX_ORIGINAL * 2*np.pi/60.0
+
+    # uniform cube plus four offset wheels
+    I_cube = (1/12) * (m_total - 4*m_rw) * SIDE**2 * np.eye(3)
+    I_wheel = m_rw * RW_OFFSET**2 * np.eye(3)
+    p["I"] = I_cube + 4*I_wheel                     # controller model
+    p["I_true"] = p["I"] * p["inertia_scale"]       # plant
     return p

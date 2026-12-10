@@ -1,34 +1,27 @@
-"""
-Reaction wheel alignment errors and speed update.
-"""
+"""Wheel misalignment used by the original plant, and the wheel speed update."""
 import numpy as np
+from math_functions import skew
 
 
-def addAlignmentErrors(rw_axes_control):
-    """Tilt each nominal wheel axis by 10 deg about a fixed random direction (seeded)."""
-    theta_off = np.deg2rad(10.0)
-    np.random.seed(0)                      # fixed so the baseline run is reproducible
-    perturb = np.random.randn(4, 3)
-    perturb = perturb / np.linalg.norm(perturb, axis=1)[:, None]
-
-    rw_axes_dyn = np.zeros_like(rw_axes_control)
+def misaligned_axes(rw_axes):
+    """Tilt each wheel axis by 10 deg about a fixed random direction (original repo)."""
+    theta = np.deg2rad(10.0)
+    np.random.seed(0)
+    tilt_axes = np.random.randn(4, 3)
+    tilted = np.zeros_like(rw_axes)
     for i in range(4):
-        axis = perturb[i]
-        cos_t, sin_t = np.cos(theta_off), np.sin(theta_off)
-        cross = np.array([[0, -axis[2], axis[1]],
-                          [axis[2], 0, -axis[0]],
-                          [-axis[1], axis[0], 0]])
-        R = cos_t*np.eye(3) + sin_t*cross + (1-cos_t)*np.outer(axis, axis)
-        rw_axes_dyn[i] = R @ rw_axes_control[i]
-        rw_axes_dyn[i] /= np.linalg.norm(rw_axes_dyn[i])
-    return rw_axes_dyn
+        n = tilt_axes[i] / np.linalg.norm(tilt_axes[i])
+        R = np.cos(theta)*np.eye(3) + np.sin(theta)*skew(n) + (1 - np.cos(theta))*np.outer(n, n)
+        tilted[i] = R @ rw_axes[i]
+    return tilted
 
 
-def update_reaction_wheels(w_rw, tau_rw_cmd, J_rw, w_rw_max, dt, failure=False):
-    """Advance wheel speeds one step (explicit Euler). A saturated wheel takes no torque."""
-    tau_rw_actual = tau_rw_cmd.copy()
-    tau_rw_actual[np.abs(w_rw) >= w_rw_max] = 0.0   # saturated wheels: no torque
-    if failure:
-        tau_rw_actual[0] = 0.0                       # reaction wheel 1 failed
-    w_rw_new = np.clip(w_rw + tau_rw_actual / J_rw * dt, -w_rw_max, w_rw_max)
-    return w_rw_new, tau_rw_actual
+def update_reaction_wheels(w_rw, tau_cmd, p, wheel_1_failed):
+    """Return the new wheel speeds [rad/s] and the torque each wheel delivered [N.m]."""
+    w_max = p["W_RW_MAX"]
+    tau = tau_cmd.copy()
+    tau[np.abs(w_rw) >= w_max] = 0.0
+    if wheel_1_failed:
+        tau[0] = 0.0
+    w_rw_new = np.clip(w_rw + tau / p["J_RW"] * p["dt"], -w_max, w_max)
+    return w_rw_new, tau

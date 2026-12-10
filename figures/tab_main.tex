@@ -1,15 +1,13 @@
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{llrrrr}
 \toprule
-Scenario & Design & $t_s$ [s] & SS err [deg] & peak $\omega_w$ [rad/s] & peak $\tau_w$ [mN$\cdot$m] & peak $H_w$ [mN$\cdot$m$\cdot$s] & est err [deg] \\
+ & & $t_s$ & Pointing error & Peak wheel speed & Peak $H_w$ \\
+Case & Design & [s] & [deg] & [rad/s] & [mN$\cdot$m$\cdot$s] \\
 \midrule
-Nominal slew & Baseline (cascaded) & 6.0 & 0.000 & 189.3 & 0.230 & 0.947 & -- \\
-Nominal slew & Proposed (LQR+MEKF) & 5.8 & 0.037 & 184.7 & 0.230 & 0.788 & 0.034 \\
-Single-wheel failure & Baseline (cascaded) & 7.9 & 0.000 & 241.8 & 0.230 & 0.759 & -- \\
-Single-wheel failure & Proposed (LQR+MEKF) & 8.9 & 0.036 & 252.6 & 0.230 & 0.685 & 0.034 \\
-+20\% inertia & Baseline (cascaded) & 7.1 & 0.000 & 214.2 & 0.230 & 1.060 & -- \\
-+20\% inertia & Proposed (LQR+MEKF) & 7.7 & 0.036 & 209.6 & 0.230 & 0.894 & 0.034 \\
-$-$20\% inertia & Baseline (cascaded) & 3.8 & 0.000 & 163.3 & 0.230 & 0.818 & -- \\
-$-$20\% inertia & Proposed (LQR+MEKF) & 4.5 & 0.038 & 157.6 & 0.230 & 0.673 & 0.036 \\
-Eclipse from 20 s & Proposed (LQR+MEKF) & 5.8 & 0.088 & 184.7 & 0.230 & 0.788 & 0.087 \\
+Nominal & Baseline & 6.0 & 0.000 & 189.3 & 0.947 \\
+Nominal & Proposed & 5.8 & 0.037 & 184.7 & 0.788 \\
+Wheel 1 failed & Baseline & 7.9 & 0.000 & 241.8 & 0.759 \\
+Wheel 1 failed & Proposed & 8.9 & 0.036 & 252.6 & 0.685 \\
++20\% inertia & Baseline & 7.1 & 0.000 & 214.2 & 1.060 \\
++20\% inertia & Proposed & 7.7 & 0.036 & 209.6 & 0.894 \\
 \bottomrule
 \end{tabular}

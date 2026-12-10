@@ -1,204 +1,161 @@
-"""
-Headless CubeSat ADCS simulation.
-
-``run_sim(params)`` runs one closed-loop simulation and returns a history dict.
-It contains no plotting and no backend selection; plotting lives in
-``plotting.py``. With baseline flags it reproduces the original repo behaviour.
-"""
+"""Closed-loop CubeSat attitude simulation."""
 import numpy as np
 
-from math_functions import (
-    euler_to_quat, quat_mult, quat_conj, quat_norm,
-)
-from dynamics import rk4
-from reaction_wheels import addAlignmentErrors, update_reaction_wheels
+from config import GYRO_BIAS0, GYRO_RRW, RW_AXES
 from controller import cascaded_attitude_controller
+from dynamics import rk4
 from lqr_controller import TwoModeLQR
-from magnetics import Desaturator
+from magnetics import desat_torque
+from math_functions import euler_to_quat, quat_conj, quat_mult, quat_norm
 from mekf import MEKF
-from sensors import SensorSuite
+from reaction_wheels import misaligned_axes, update_reaction_wheels
+from sensors import measure_gyro, measure_vectors
+
+
+def quat_error(q_ref, q):
+    """Rotation from q_ref to q, with a non-negative scalar part."""
+    q_err = quat_mult(quat_conj(q_ref), q)
+    if q_err[0] < 0:
+        q_err = -q_err
+    return q_err
+
+
+def allocate_torque(tau_body, live, tau_max):
+    """Share a body torque among the live wheels, scaling all of them at the limit."""
+    live_index = np.where(live)[0]
+    tau_rw = np.zeros(4)
+    # the body feels the opposite of the wheel torque
+    tau_rw[live_index] = -np.linalg.pinv(RW_AXES.T[:, live_index]) @ tau_body
+    largest = np.max(np.abs(tau_rw))
+    if largest > tau_max:
+        tau_rw = tau_rw * (tau_max / largest)
+    return tau_rw
+
+
+def detect_faults(live, fault_count, tau_cmd, w_before, w_after, p):
+    """Mark a wheel as failed after five steps in which its speed ignores the command."""
+    dw_min = 0.1 * p["TAU_MAX"] / p["J_RW"] * p["dt"]   # smallest command that is checked
+    for i in range(4):
+        dw_expected = abs(tau_cmd[i] / p["J_RW"] * p["dt"])
+        dw_actual = abs(w_after[i] - w_before[i])
+        near_limit = abs(w_before[i]) > 0.95 * p["W_RW_MAX"]
+        if live[i] and not near_limit and dw_expected > dw_min and dw_actual < 0.3 * dw_expected:
+            fault_count[i] += 1
+        else:
+            fault_count[i] = 0
+        if fault_count[i] >= 5:
+            live[i] = False
 
 
 def run_sim(p):
+    """Run one simulation and return a dict of time histories."""
     dt = p["dt"]
     N = int(p["t_total"] / dt)
     t = np.arange(N) * dt
 
-    I = p["I"]                        # controller model (nominal)
-    I_plant = p["I_true"]             # true plant inertia
-    I_plant_inv = p["I_true_inv"]
-    J_RW, TAU_MAX, W_RW_MAX = p["J_RW"], p["TAU_MAX"], p["W_RW_MAX"]
-    RW_AXES = p["RW_AXES"]
-    RW_axis = RW_AXES.T                      # 3x4 body<-wheel
-    RW_axis_pinv = np.linalg.pinv(RW_axis)   # 4x3
-
-    plant = p["plant"]
-    use_align = p["align_err"]
-    RW_axis_dyn = addAlignmentErrors(RW_AXES).T if use_align else RW_axis
+    I = p["I"]
+    I_true = p["I_true"]
+    I_true_inv = np.linalg.inv(I_true)
+    J_RW, TAU_MAX = p["J_RW"], p["TAU_MAX"]
+    axes = RW_AXES.T                        # wheel to body (3x4)
+    axes_pinv = np.linalg.pinv(axes)
+    original_plant = p["plant"] == "original"
 
     rng = np.random.default_rng(p["seed"])
+    use_lqr = p["controller"] == "lqr"
+    use_mekf = p["estimator"] == "mekf"
+    lqr = TwoModeLQR(p)
+    mekf = MEKF(p)
 
-    lqr = None
-    if p["controller"] == "lqr":
-        lqr = TwoModeLQR(p)
-
-    sensors = est = None
-    if p["estimator"] == "mekf":
-        sensors = SensorSuite(p, rng)
-        est = MEKF(p)
-
-    desat_fn = None
-    if p["desat"]:
-        desat_fn = Desaturator(p)
-
-    state = np.zeros(7)
-    state[0] = 1.0
+    state = np.array([1.0, 0, 0, 0, 0, 0, 0])   # quaternion, body rate
     w_rw = np.array(p["w_rw0"], dtype=float)
-    gyro_bias = np.array(p["gyro_bias0"], dtype=float)
-
-    qd_cmd = quat_norm(euler_to_quat(p["roll"], p["pitch"], p["yaw"]))
-
-    # Fault detection and torque-margin config (fixed plant only).
-    fdir = p["fdir"]
-    margin = p["torque_margin"]      # derate each wheel while all 4 are healthy
+    gyro_bias = GYRO_BIAS0.copy()
     live = np.array([True, True, True, True])
     fault_count = np.zeros(4, dtype=int)
-    dw_thresh = 0.1 * TAU_MAX / J_RW * dt      # "significant command" threshold on wheel accel
+    mode = 0
 
-    H = {k: [] for k in (
-        "t", "state", "w_rw", "tau_rw", "tau_sum", "H_mag", "Hw_mag", "err_angle",
-        "mode", "bias_est", "att_err_est", "P_diag", "m_dipole", "n_live",
-    )}
+    q_start = np.array([1.0, 0, 0, 0])
+    q_target = quat_norm(euler_to_quat(p["roll"], p["pitch"], p["yaw"]))
+
+    names = ["t", "rate", "w_rw", "H_mag", "Hw_mag", "err_angle", "mode",
+             "bias_est", "att_err_est", "P_diag", "m_dipole", "n_live"]
+    H = {name: [] for name in names}
 
     for k in range(N):
-        t_now = t[k]
-        qd = np.array([1.0, 0, 0, 0]) if t_now < p["t_command"] else qd_cmd
-
+        if t[k] < p["t_command"]:
+            q_ref = q_start
+        else:
+            q_ref = q_target
         q_true, w_true = state[:4], state[4:]
 
         # sensing and estimation
-        if est is not None:
-            meas = sensors.measure(q_true, w_true, gyro_bias, t_now)
-            gyro = meas["gyro"]
-            # the gyro is sampled at both ends of the step, so use the mean rate
+        if use_mekf:
+            gyro = measure_gyro(w_true, gyro_bias, p, rng)
+            vectors = measure_vectors(q_true, p, rng)
             if k > 0:
-                est.propagate(0.5 * (gyro_prev + gyro), dt)
+                # mean of the gyro samples at the two ends of the step
+                mekf.propagate(0.5 * (gyro_prev + gyro), dt)
             gyro_prev = gyro
-            if meas["vectors"]:
-                est.update(meas["vectors"])
-            q_hat = est.q
-            w_hat = gyro - est.bias
-            P_diag = np.diag(est.P).copy()
+            mekf.update(vectors)
+            q_hat = mekf.q
+            w_hat = gyro - mekf.bias
         else:
             q_hat, w_hat = q_true, w_true
-            P_diag = np.zeros(6)
 
-        q_err = quat_mult(quat_conj(qd), q_hat)
-        if q_err[0] < 0:
-            q_err = -q_err
-        # logged pointing error uses the true attitude, not the estimate
-        q_err_true = quat_mult(quat_conj(qd), q_true)
-        err_angle = 2.0 * np.arctan2(np.linalg.norm(q_err_true[1:]), abs(q_err_true[0]))
+        # errors against the true attitude
+        q_err_true = quat_error(q_ref, q_true)
+        H["t"].append(t[k])
+        H["err_angle"].append(2.0 * np.arctan2(np.linalg.norm(q_err_true[1:]), q_err_true[0]))
+        H["att_err_est"].append(2.0 * quat_error(q_hat, q_true)[1:])
+        H["bias_est"].append(mekf.bias)
+        H["P_diag"].append(np.diag(mekf.P))
 
-        # control
-        h_w_body = RW_axis @ (J_RW * w_rw)
-        if lqr is not None:
-            tau_cmd, mode = lqr.control(q_err, w_hat, h_w_body, I, dt)
+        # body torque command and wheel torque commands
+        q_err = quat_error(q_ref, q_hat)
+        if use_lqr:
+            tau_cmd, mode = lqr.control(q_err, w_hat, axes @ (J_RW * w_rw), I, dt)
+            tau_rw_cmd = allocate_torque(tau_cmd, live, TAU_MAX)
         else:
-            tau_cmd, _ = cascaded_attitude_controller(
-                q_err[1:], w_hat, I, Ts=p["T_settle"], zeta=p["zeta"],
-                omega_max=2.0,
-            )
-            mode = 0
+            tau_cmd = cascaded_attitude_controller(q_err[1:], w_hat, I)
+            if original_plant:
+                tau_rw_cmd = axes_pinv @ tau_cmd
+            else:
+                tau_rw_cmd = -axes_pinv @ tau_cmd
+            tau_rw_cmd = np.clip(tau_rw_cmd, -TAU_MAX, TAU_MAX)
 
-        # map body torque command to wheel torques
-        if p["controller"] == "baseline":
-            # the original plant applies the wheel torque to the body with a + sign
-            sign = 1.0 if plant == "baseline" else -1.0
-            tau_rw_cmd = np.clip(sign * RW_axis_pinv @ tau_cmd, -TAU_MAX, TAU_MAX)
+        # wheels
+        wheel_1_failed = p["t_failure"] is not None and t[k] >= p["t_failure"]
+        w_rw_prev = w_rw
+        w_rw, tau_rw = update_reaction_wheels(w_rw, tau_rw_cmd, p, wheel_1_failed)
+        if use_lqr and p["fault_detection"]:
+            detect_faults(live, fault_count, tau_rw_cmd, w_rw_prev, w_rw, p)
+        h_w = axes @ (J_RW * w_rw)
+
+        # torque on the body
+        if original_plant:
+            # the original code uses the wrong sign and leaves out wheel momentum
+            tau_body = misaligned_axes(RW_AXES).T @ tau_rw
+            h_w_plant = np.zeros(3)
         else:
-            # Allocate only over wheels believed healthy (3 pyramid wheels still
-            # span 3-axis control); wheels react against the body (motor -pinv@u).
-            Lidx = np.where(live)[0]
-            pinv_L = np.linalg.pinv(RW_axis[:, Lidx])
-            tau_rw_cmd = np.zeros(4)
-            tau_rw_cmd[Lidx] = -pinv_L @ tau_cmd
-            # Derate while all four are healthy to keep failover headroom; use
-            # full torque on the survivors once a fault is isolated.
-            lim = TAU_MAX * margin if live.all() else TAU_MAX
-            m = np.max(np.abs(tau_rw_cmd))
-            if m > lim:
-                tau_rw_cmd = tau_rw_cmd * (lim / m)
-
-        failure = (p["failure_enabled"]
-                   and p["t_failure"] <= t_now <= p["t_failure"] + p["failure_duration"])
-        w_rw_prev = w_rw.copy()
-        w_rw, tau_rw_actual = update_reaction_wheels(
-            w_rw, tau_rw_cmd, J_RW, W_RW_MAX, dt, failure)
-
-        # fault detection: wheel commanded to accelerate but speed did not move
-        if fdir:
-            expected_dw = tau_rw_cmd / J_RW * dt
-            actual_dw = w_rw - w_rw_prev
-            for i in range(4):
-                saturated = abs(w_rw_prev[i]) > 0.95 * W_RW_MAX
-                if live[i] and not saturated and abs(expected_dw[i]) > dw_thresh \
-                        and abs(actual_dw[i]) < 0.3 * abs(expected_dw[i]):
-                    fault_count[i] += 1
-                else:
-                    fault_count[i] = 0
-                if fault_count[i] >= 5:
-                    live[i] = False
-
-        # body torque applied plus external (desat) torque
-        if plant == "baseline":
-            tau_body = RW_axis_dyn @ tau_rw_actual
-            h_w_gyro = None
-        else:
-            tau_body = -RW_axis_dyn @ tau_rw_actual     # reaction on body
-            h_w_gyro = RW_axis @ (J_RW * w_rw)
-
-        tau_mag = np.zeros(3)
+            tau_body = -axes @ tau_rw
+            h_w_plant = h_w
         m_dipole = np.zeros(3)
-        if desat_fn is not None:
-            tau_mag, m_dipole = desat_fn.torque(q_true, w_rw, t_now)
+        if p["desat"]:
+            tau_mag, m_dipole = desat_torque(q_true, h_w, t[k])
+            tau_body = tau_body + tau_mag
 
-        tau_total = tau_body + tau_mag
-        state = rk4(state, tau_total, dt, I_plant_inv, I_plant, h_w_gyro)
+        state = rk4(state, tau_body, dt, I_true_inv, I_true, h_w_plant)
         state[:4] = quat_norm(state[:4])
+        gyro_bias = gyro_bias + GYRO_RRW * np.sqrt(dt) * rng.standard_normal(3)
 
-        # gyro bias random walk propagation (truth)
-        gyro_bias = gyro_bias + p["gyro_rrw"] * np.sqrt(dt) * rng.standard_normal(3)
-
-        # momentum bookkeeping
-        H_tot = I_plant @ state[4:] + RW_axis @ (J_RW * w_rw)
-        Hw = RW_axis @ (J_RW * w_rw)
-        tau_sum = tau_body + RW_axis @ tau_rw_actual
-
-        H["t"].append(t_now)
-        H["state"].append(state.copy())
-        H["w_rw"].append(w_rw.copy())
-        H["tau_rw"].append(tau_rw_actual.copy())
-        H["tau_sum"].append(tau_sum.copy())
-        H["H_mag"].append(np.linalg.norm(H_tot))
-        H["Hw_mag"].append(np.linalg.norm(Hw))
-        H["err_angle"].append(err_angle)
         H["mode"].append(mode)
-        H["bias_est"].append((est.bias.copy() if est is not None else np.zeros(3)))
-        # attitude estimate error angle vs truth
-        if est is not None:
-            # local error consistent with MEKF P: q_true = q_hat (x) dq
-            dq = quat_mult(quat_conj(q_hat), q_true)
-            if dq[0] < 0:
-                dq = -dq
-            H["att_err_est"].append(2.0 * dq[1:])   # small-angle error vector [rad]
-        else:
-            H["att_err_est"].append(np.zeros(3))
-        H["P_diag"].append(P_diag)
-        H["m_dipole"].append(m_dipole.copy())
         H["n_live"].append(int(live.sum()))
+        H["m_dipole"].append(m_dipole)
+        H["rate"].append(state[4:])
+        H["w_rw"].append(w_rw)
+        H["Hw_mag"].append(np.linalg.norm(h_w))
+        H["H_mag"].append(np.linalg.norm(I_true @ state[4:] + h_w))
 
-    for key in H:
-        H[key] = np.array(H[key])
-    H["params"] = p
+    for name in names:
+        H[name] = np.array(H[name])
     return H

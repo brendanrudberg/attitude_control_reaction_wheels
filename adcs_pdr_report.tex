@@ -12,6 +12,10 @@
 
 \graphicspath{{figures/}}
 \sisetup{detect-all=true}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}
 
 \newcommand{\todo}[1]{{\color{red}\textbf{[TODO: #1]}}}
 \newcommand{\vb}[1]{\boldsymbol{#1}}
@@ -28,684 +32,427 @@ for the Orbit Corp 1U Earth-Observation CubeSat}}
 
 \begin{abstract}
 \noindent
-This report presents the estimation and control software for the ADCS of a 1U
-Earth-observation CubeSat with four reaction wheels in a pyramid, magnetorquers,
-a three-axis gyro, a sun sensor, and an added magnetometer. The provided cascaded
-controller assumes perfect attitude knowledge, uses wheels with about
-\num{30}$\times$ the torque of a 1U-class wheel, clips each wheel separately, and
-runs on a plant that does not conserve momentum. The proposed design replaces it
-with a two-mode LQR, a multiplicative extended Kalman filter (MEKF), wheel-fault
-detection with reallocation, and magnetorquer momentum dumping. Both controllers
-were compared on the same corrected plant and the same 1U wheels. On a
-\SI{97}{\degree} slew they settle in about the same time (\SI{5.8}{\second}
-proposed, \SI{6.0}{\second} baseline), and the proposed design uses
-\SI{17}{\percent} less peak wheel momentum. The baseline settles faster with a
-failed wheel or a \SI{20}{\percent} inertia error, but it has no estimator and no
-fault detection. The proposed design meets the slew, wheel-momentum,
-wheel-failure, and mass requirements. With the assumed sensors it does not meet
-the \SI{0.1}{\degree} (3$\sigma$) pointing and knowledge requirements or the
-\SI{0.01}{\degree\per\second} stability requirement: over 20 noise seeds the mean
-pointing error is \SI{0.075}{\degree}, the 99.7th percentile is
-\SI{0.28}{\degree}, and the mean body rate is \SI{0.034}{\degree\per\second}. In
-simulation, cutting magnetometer and gyro noise by three and softening the
-fine-pointing gain brings these to \SI{0.030}{\degree}, \SI{0.099}{\degree}, and
-\SI{0.007}{\degree\per\second}. Funding through CDR is recommended on the
-condition that this sensor change is adopted.
+This report presents the attitude estimation and control software for a 1U
+CubeSat with four reaction wheels in a pyramid, magnetorquers, a three-axis gyro,
+a sun sensor, and an added magnetometer. The provided cascaded controller needs
+the true attitude, which no flight system has. The proposed design uses a two-mode
+LQR fed by a multiplicative extended Kalman filter (MEKF), and adds wheel-fault
+detection and magnetorquer desaturation. On a \SI{97}{\degree} slew with the same
+wheels, the proposed design settles in \SI{5.8}{\second} and the baseline in
+\SI{6.0}{\second}. The proposed design uses \SI{17}{\percent} less peak wheel
+momentum. The baseline settles faster with a failed wheel or a \SI{20}{\percent}
+inertia error. With the assumed sensors, the proposed design does not meet the
+pointing, jitter, and estimation requirements. The 99.7th-percentile pointing
+error is \SI{0.28}{\degree} against a limit of \SI{0.1}{\degree}. Cutting
+magnetometer and gyro noise by three and softening the fine-pointing gain reduces
+it to \SI{0.099}{\degree}. Funding through CDR is recommended on the condition that
+better sensors are selected.
 \end{abstract}
 
-\paragraph{Success criteria.} Design feasibility is covered in
-Sections~\ref{sec:design} and \ref{sec:results}, technical understanding in
-Sections~\ref{sec:baseline} and \ref{sec:dynamics}--\ref{sec:estimator}, and
-performance improvement in Sections~\ref{sec:perf} and \ref{sec:results}.
-Appendix~\ref{app:compliance} maps each assignment item to its evidence.
-
-\paragraph{Conventions.} Quaternions are scalar-first Hamilton,
-$\qv=[q_0,\,\vb{q}_{1:3}]$ with $q_0$ the scalar part, matching the simulation's
-\texttt{math\_functions.py}. $C(\qv)$ is the body-to-inertial rotation matrix;
-a known inertial reference $\vb{r}$ appears in the body frame as
-$C(\qv)^{\!\top}\vb{r}$. Body angular rate is $\wv$. The spacecraft inertia is
-$I$, wheel spin inertia $J_w$, the $4\times3$ pyramid axis matrix is
-$A_w=\texttt{RW\_AXES}$ so wheel momentum in the body frame is
-$\vb{h}_w=A_w^{\!\top}(J_w\,\wv_w)$.
-
-\tableofcontents
-
 %======================================================================
-\section{Introduction and requirements}
-\label{sec:intro}
+\section{Requirements and metrics}
+\label{sec:req}
 
-Orbit Corp is launching a 1U CubeSat for an Earth-observation constellation. The
-ADCS must turn the imager to a target and hold it steady using only onboard
-sensing. The assignment specifies four reaction wheels in a pyramid,
-magnetorquers, a three-axis IMU, and a sun sensor. A magnetometer is added for the
-reasons given in Section~\ref{sec:design}.
-
-The requirements in Table~\ref{tab:req} are engineering targets chosen for this
-design. From an altitude of \SI{500}{\kilo\metre}, a pointing error of
-\SI{0.1}{\degree} moves the image centre by about \SI{870}{\metre} on the ground,
-and a body rate of \SI{0.01}{\degree\per\second} moves it at
-\SI{87}{\metre\per\second}, or \SI{0.09}{\metre} during a \SI{1}{\milli\second}
-exposure. The slew target allows a large retargeting turn within one pass.
+The ADCS must turn the imager to a target and hold it there using onboard sensors
+only. Table~\ref{tab:req} lists the requirements. They are targets chosen for this
+design. From \SI{500}{\kilo\metre}, a pointing error of \SI{0.1}{\degree} moves the
+image centre by about \SI{870}{\metre} on the ground.
 
 \begin{table}[htbp]
 \centering
-\caption{ADCS requirements and simulated results with the assumed sensors. R1,
-R2, and R4 are not met; Section~\ref{sec:closing} shows what closes them.}
+\caption{Requirements and simulated results with the assumed sensors.}
 \label{tab:req}
 \small
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{lllll}
 \toprule
-ID & Requirement & Value & Result & Status \\
+ID & Requirement & Limit & Result & Status \\
 \midrule
-R1 & Pointing accuracy (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.28}{\degree} (99.7th percentile) & not met \\
-R2 & Pointing stability (mean body rate) & $\le \SI{0.01}{\degree\per\second}$ & \SI{0.034}{\degree\per\second} & not met \\
+R1 & Pointing error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.28}{\degree} & not met \\
+R2 & Jitter & $\le \SI{0.01}{\degree\per\second}$ & \SI{0.034}{\degree\per\second} & not met \\
 R3 & Slew of at least \SI{90}{\degree} & $\le \SI{60}{\second}$ & \SI{97}{\degree} in \SI{5.8}{\second} & met \\
-R4 & Attitude knowledge (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.27}{\degree} (99.7th percentile) & not met \\
-R5 & Peak wheel speed & $< \SI{628}{\radian\per\second}$ (rated momentum) & \SI{253}{\radian\per\second} & met \\
-R6 & Complete the slew with one failed wheel & yes & settles in \SI{8.9}{\second} & met \\
+R4 & Estimation error (3$\sigma$) & $\le \SI{0.1}{\degree}$ & \SI{0.27}{\degree} & not met \\
+R5 & Peak wheel speed & $< \SI{628}{\radian\per\second}$ & \SI{253}{\radian\per\second} & met \\
+R6 & Slew with one failed wheel & completes & settles in \SI{8.9}{\second} & met \\
 R7 & Spacecraft mass & $\le \SI{2.0}{\kilo\gram}$ & \SI{1.3}{\kilo\gram} (estimate) & met \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\todo{R7: source needed for the 2.0 kg 1U limit (CubeSat Design Specification).}
-
-%======================================================================
-\section{Defining performance and robustness}
-\label{sec:perf}
-
-The requirements become measurable once each one is tied to a quantity in the
-simulation. All metrics are computed by \texttt{results.py} from the true state,
-not from the estimate.
-
-\begin{description}[leftmargin=1.5em]
-\item[Settling time $t_s$] time after the command for the true pointing error to
-  enter and stay within \SI{2}{\percent} of the slew angle (R3, R6).
-\item[Steady-state pointing error] mean true pointing error over the last
-  \SI{5}{\second} of a \SI{60}{\second} run. For the 3$\sigma$ form of R1, the
-  99.7th percentile over the same window and 20 noise seeds.
-\item[Jitter] mean true body-rate magnitude over the same window (R2).
-\item[Peak wheel speed, torque, and momentum] actuator use (R5). $H_w$ is the
-  magnitude of the net wheel momentum in the body frame.
-\item[Estimation error] angle between estimated and true attitude, evaluated like
-  the pointing error (R4).
-\end{description}
-
-Robustness means that the slew still completes and the steady-state errors stay
-near their nominal values in four off-nominal cases: wheel 1 failed from the
-start of the slew, true inertia \SI{20}{\percent} above and below the
-controller's model, and loss of the sun sensor partway through the run. Better
-performance means a lower value of these metrics under the same conditions. Both
-controllers therefore fly the same plant, wheels, and slew. The first step is to
-find what the baseline does well and badly.
-
-%======================================================================
-\section{Baseline controller: description and critique}
-\label{sec:baseline}
-
-\subsection{Description}
-The baseline is a cascaded controller \cite{pinto2025repo}. An outer loop maps
-the quaternion-error vector to a rate command, $\wv_{\mathrm{cmd}} =
--2\omega_n\,\vb{q}_{e,1:3}$ with $\omega_n = 4/(\zeta T_s)$, and an inner loop
-maps rate error to torque, $\vb{\tau} = -I\,(5\omega_n)(\wv-\wv_{\mathrm{cmd}})$.
-The torque is allocated to the wheels with the pseudoinverse of the pyramid matrix
-and clipped per wheel. The shipped settings are $\zeta=0.707$ and
-$T_s=\SI{6}{\second}$.
-
-\subsection{Controller critique}
-\begin{enumerate}[leftmargin=1.5em]
-\item The tuning parameters do not mean what they say. For a small error angle $a$
-  the loop is $\ddot{a}+5\omega_n\dot{a}+5\omega_n^2 a=0$, which has a fixed damping
-  ratio of $\sqrt5/2=1.12$ for any $\zeta$. With
-  $\omega_n=\SI{0.94}{\radian\per\second}$ the poles are $-1.30$ and
-  $-3.41$~rad/s, so the settling time is about $4/1.30=\SI{3.1}{\second}$, not
-  \SI{6}{\second}.
-\item The rate limit never engages. The largest possible rate command is
-  $2\omega_n=\SI{1.89}{\radian\per\second}$ and the limit is
-  \SI{2.0}{\radian\per\second}.
-\item The wheels are too strong for a 1U. The \SI{7}{\milli\newton\metre} limit is
-  about \num{30}$\times$ that of the wheel chosen in Section~\ref{sec:design},
-  which hides the saturation that a real 1U slew would see.
-\item Clipping each wheel separately changes the direction of the body torque when
-  any wheel saturates.
-\item The controller is given the true quaternion, which no flight system has.
-\end{enumerate}
-
-\subsection{Plant critique}
-\begin{enumerate}[leftmargin=1.5em,resume]
-\item The inertia is a scalar times the identity, so $\wv\times(I\wv)=\vb{0}$ and
-  axis coupling never appears.
-\item The gyroscopic term should be $\wv\times(I\wv+\vb{h}_w)$. The baseline omits
-  the wheel momentum $\vb{h}_w$.
-\item Momentum is not conserved. The wheel torque is applied to the body and to
-  the wheels with the same sign, so an internal torque acts as an external one.
-  Figure~\ref{fig:momentum} shows
-  $|\vb{H}|=|I\wv+\vb{h}_w|$ and
-  $|\vb{\tau}_{\mathrm{sum}}|=|\vb{\tau}_{\mathrm{body}}+A_w^{\!\top}\vb{\tau}_w|$
-  for the shipped code. Both should be zero for a slew from rest. They peak at
-  \SI{6.1}{\milli\newton\metre\second} and \SI{27}{\milli\newton\metre}.
-\end{enumerate}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.9\textwidth]{momentum_baseline.pdf}
-\caption{Momentum audit of the shipped baseline with its original wheels. Total
-momentum (left) and net internal torque (right) should both stay at zero.}
-\label{fig:momentum}
-\end{figure}
-
-The shipped plant also tilts each wheel axis by \SI{10}{\degree} to represent
-misalignment. The comparison in Section~\ref{sec:results} removes this tilt for
-both controllers.
-
-Robustness is better than this list suggests. On the corrected plant with 1U
-wheels, the baseline completes the slew with a failed wheel and with
-$\pm\SI{20}{\percent}$ inertia error (Table~\ref{tab:main}). What it lacks is
-estimation, fault detection, and any way to unload the wheels.
-
-Each finding leads to a design choice. The corrected plant
-(Section~\ref{sec:dynamics}) fixes findings 7 and 8 and keeps $\wv\times(I\wv)$
-for a general inertia (6). The LQR (Section~\ref{sec:controller}) has poles that
-follow directly from stated weights (1), needs no rate limit (2), and keeps the
-torque direction under saturation (4). Realistic wheels (Section~\ref{sec:design})
-replace the oversized ones (3), and the MEKF (Section~\ref{sec:estimator}) removes
-the need for the true quaternion (5). The hardware comes first because it sets the
-torque limit and the sensor noise.
-
-%======================================================================
-\section{System design and feasibility}
-\label{sec:design}
-
-\subsection{Sensor and actuator selection}
-Two non-parallel reference directions are needed to fix all three attitude angles.
-The sun sensor gives one and is blind in eclipse, and it cannot see rotation about
-the sun line. A magnetometer supplies the second direction, as in other CubeSat
-designs \cite{babcock2011cubesat}. The magnetorquers need the local field
-direction as well, so the magnetometer serves both. In eclipse it is the only
-reference, and rotation about the field line is then carried by the gyro alone.
-
-Four wheels in a pyramid give three-axis torque with one spare, since any three of
-the four axes still span three dimensions. The pseudoinverse allocation is the
-standard one \cite{paluszek2023adcs}. Magnetorquers supply the external torque
-needed to unload the wheels (Section~\ref{sec:bonus}).
-
-\subsection{Mass and power budget}
-Table~\ref{tab:budget} lists the ADCS components. The wheel is the CubeSpace
-CW0017, with an assumed maximum speed of 6000~rpm (\SI{628}{\radian\per\second}).
-The gyro noise is that of the STIM300 MEMS gyro \cite{paluszek2023adcs}; the other
-values are engineering estimates.
-
-\begin{table}[htbp]
-\centering
-\caption{ADCS component budget. The ADCS takes \SI{295}{\gram} of an estimated
-\SI{1.3}{\kilo\gram} spacecraft.}
-\label{tab:budget}
-\small
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrll}
-\toprule
-Component & Qty & Mass [g] & Key spec & Source \\
-\midrule
-Reaction wheel CW0017 & 4 & 240 & \SI{0.23}{\milli\newton\metre}, \SI{1.77}{\milli\newton\metre\second} & project data \\
-3-axis gyro / IMU     & 1 & 10  & ARW $\SI{0.15}{\degree}/\sqrt{\mathrm{hr}}$ & noise: \cite{paluszek2023adcs}; mass: estimate \\
-Sun sensor            & 1 & 5   & noise \SI{0.1}{\degree} & estimate \\
-Magnetometer          & 1 & 10  & noise \SI{1}{\degree} & estimate \\
-Magnetorquers         & 3 & 30  & dipole \SI{0.2}{\ampere\metre\squared} & estimate \\
-\midrule
-ADCS subtotal         &   & 295 & & \\
-Bus, OBC, power, payload (lumped) & & $\sim$1000 & to reach \SI{1.3}{\kilo\gram} wet & estimate \\
-\midrule
-Total (used in sim)   &   & $\sim$1300 & $< \SI{2000}{\gram}$ 1U limit (R7) & \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\todo{Source needed: datasheets for the CW0017 wheel, IMU, sun sensor,
-magnetometer, and magnetorquers, and the power draw of each.}
-
-On these estimates the mass fits a 1U. Power has not been budgeted, so feasibility
-is shown for mass and control authority only. The wheel and inertia values above
-set the plant model.
-
-%======================================================================
-\section{Dynamics model and verification}
-\label{sec:dynamics}
-
-\subsection{Equations of motion}
-Attitude kinematics and rigid-body dynamics with reaction wheels are
-\cite{bayard2010pointing}
-\begin{align}
-\dot{\qv} &= \tfrac12\,\qv \otimes [0,\wv], \\
-I\dot{\wv} &= \vb{\tau}_{\mathrm{ext}} - \wv\times\!\big(I\wv + \vb{h}_w\big)
-             - A_w^{\!\top}\vb{\tau}_w,
-\label{eq:dyn}
-\end{align}
-where $\vb{h}_w=A_w^{\!\top}(J_w\wv_w)$ is the wheel momentum in the body frame,
-$A_w^{\!\top}\vb{\tau}_w$ is the reaction of the wheel motor torques on the body,
-and $\vb{\tau}_{\mathrm{ext}}$ is the external (magnetorquer) torque. With
-$\vb{\tau}_{\mathrm{ext}}=0$, the magnitude of the total angular momentum
-$\vb{H}=I\wv+\vb{h}_w$ is constant. The simulation integrates these equations with
-fourth-order Runge--Kutta, holding the wheel torque and $\vb{h}_w$ constant over
-each \SI{0.1}{\second} step. The 1U inertia is
-$I=\SI{1.27e-3}{\kilo\gram\metre\squared}$ on each axis.
-
-\subsection{Verification}
-The audit of Section~\ref{sec:baseline} was repeated with the baseline controller
-and original wheels on the corrected plant. The torque imbalance is exactly zero,
-and the peak $|\vb{H}|$ falls from \SI{6.1}{\milli\newton\metre\second} to
-\SI{0.015}{\milli\newton\metre\second}, which is the error from holding
-$\vb{h}_w$ constant over a step.
-
-Table~\ref{tab:main} uses a \SI{0.1}{\second} step, at which the proposed design
-settles in \SI{5.8}{\second} and the baseline in \SI{6.0}{\second}. At
-\SI{0.025}{\second} the order reverses, with \SI{5.85}{\second} and
-\SI{5.65}{\second}. Differences of a few tenths of a second between the
-controllers are therefore not meaningful. With the plant checked, its linear form
-gives the controller gains.
-
-%======================================================================
-\section{Controller design: gain-scheduled LQR}
-\label{sec:controller}
-
-\subsection{Linearized error model}
-Let $\vb{a}\approx\vb{\delta\theta}\approx 2\,\vb{q}_{e,1:3}$ be the small-angle
-attitude-error vector about the target \cite{bach1993linearization}. Linearizing
-Eq.~\eqref{eq:dyn} about the target at rest gives the double-integrator model
-\begin{equation}
-\dot{\vb{x}} = A\vb{x}+B\vb{u}, \quad
-A=\begin{bmatrix}0 & I_3 \\ 0 & 0\end{bmatrix},\;
-B=\begin{bmatrix}0 \\ I^{-1}\end{bmatrix},\;
-\vb{x}=\begin{bmatrix}\vb{a}\\ \wv\end{bmatrix},
-\label{eq:linmodel}
-\end{equation}
-with $\vb{u}$ the body control torque. Gains come from the continuous-time
-algebraic Riccati equation (\texttt{scipy.linalg.solve\_continuous\_are}),
-$K=R^{-1}B^{\!\top}P$, the standard LQR solution
-\cite{beatty2006pdlqr,kolosa2015lqr,enejor2023leo}.
-
-\subsection{Two designs on one model}
-Two LQR designs use Eq.~\eqref{eq:linmodel}, and a supervisor selects between them
-(gain scheduling). Each weight is the inverse square of the largest acceptable
-value, $Q_{ii}=1/x_{i,\max}^2$ and $R_{jj}=\rho/u_{\max}^2$. The wheel limit gives
-a body torque of $u_{\max}=\SI{5.3e-4}{\newton\metre}$ about each axis. The body
-rate is normalized by \SI{3.2}{\radian\per\second}, the rate at which the wheels
-reach rated momentum. The remaining values were tuned by hand in simulation.
-
-Slew mode uses an attitude normalizer of \SI{1.2}{\radian} and $\rho=0.1$ for a
-fast approach. Fine mode uses \SI{0.02}{\radian} and $\rho=1$ for a stiffer hold.
-It adds the integral of the attitude error (normalizer 0.05~rad\,s) to remove the
-offset that a constant disturbance torque would leave. Disturbances are not modeled
-here, so this benefit is not demonstrated.
-
-Table~\ref{tab:poles} gives the closed-loop poles. The predicted slew settling time
-of \SI{5.2}{\second} is close to the simulated \SI{5.8}{\second}, but the agreement
-is partly luck. The model is linearized about the target, while the simulated slew
-starts \SI{97}{\degree} away, commands about four times $u_{\max}$ at first, and
-switches gains near the end. In fine mode the slow integral pole sets the
-\SI{10}{\second} figure, and the attitude follows the faster
-\SI{4.6}{\radian\per\second} pair.
-
-\begin{table}[htbp]
-\centering
-\caption{Closed-loop poles and predicted settling time for each LQR design.}
-\label{tab:poles}
-\small
-\begin{tabular}{llll}
-\toprule
-Mode & Dominant poles [rad/s] & Damping $\zeta$ & Predicted $t_s$ [s] \\
-\midrule
-Slew & $-0.77\pm0.71j$ & 0.73 & 5.2 \\
-Fine & $-3.23\pm3.24j$, integral $-0.40$ & 0.71 & 10.0 (integral-limited) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Switching, feedforward, saturation}
-The supervisor enters fine mode when the error is below \SI{5}{\degree} and the
-rate is below \SI{0.02}{\radian\per\second}, and returns to slew mode above
-\SI{15}{\degree}. The gap between the thresholds prevents chatter. In
-Figure~\ref{fig:modes} the slew command causes one change to slew mode, followed by
-one change back to fine mode at $t=\SI{6.5}{\second}$. The integrator is reset on
-entry, but the stiffer gain still raises the peak wheel torque from
-\SI{0.07}{\milli\newton\metre} to the \SI{0.23}{\milli\newton\metre} limit for
-about \SI{0.4}{\second}.
+\todo{R7: source needed for the 2.0 kg 1U limit (CubeSat Design Specification).}
 
-A feedforward term $\wv\times(I\wv+\vb{h}_w)$ cancels the gyroscopic term in
-Eq.~\eqref{eq:dyn}. When any wheel command exceeds its limit, the whole wheel-torque
-vector is scaled, which keeps the direction of the body torque (finding 4). The
-integrator stops while the feedback command is saturated. Stability is shown for
-the linear model only. The large slews with saturation and mode switching are
-supported by simulation, not by proof.
+Performance is measured with the following metrics. All of them use the true state
+from the simulation, not the estimate.
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Settling time $t_s$:} time after the command for the pointing error to
+  stay within \SI{2}{\percent} of the slew angle.
+\item \textbf{Pointing error:} angle between the true and commanded attitude,
+  averaged over the last \SI{5}{\second} of a \SI{60}{\second} run. R1 uses the
+  99.7th percentile over 20 noise seeds.
+\item \textbf{Jitter:} mean body rate over the same \SI{5}{\second}. R2 uses the
+  average over 20 noise seeds.
+\item \textbf{Estimation error:} angle between the estimated and true attitude. R4
+  uses the 99.7th percentile over 20 noise seeds.
+\item \textbf{Peak wheel speed and peak $H_w$:} $H_w$ is the magnitude of the net
+  wheel momentum.
+\end{itemize}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.75\textwidth]{pointing_modes.pdf}
-\caption{True pointing error on the nominal slew. Both controllers settle in about
-\SI{6}{\second}. The proposed design then levels off near its estimation error,
-while the baseline, which is fed the true state, continues to zero.}
-\label{fig:modes}
-\end{figure}
-
-The controller needs attitude and rate, which the estimator supplies.
+Robustness means that the slew still completes, and the pointing error stays near its
+nominal value, in two off-nominal cases. In the first, wheel 1 fails at the start of
+the slew. In the second, the true inertia is \SI{20}{\percent} above the value the
+controller uses.
 
 %======================================================================
-\section{Sensors, estimator, and fault tolerance}
+\section{Baseline controller}
+\label{sec:baseline}
+
+The baseline is a cascaded controller \cite{pinto2025repo}. The outer loop turns the
+vector part of the quaternion error $\vb{q}_e$ into a rate command. The inner loop
+turns the rate error into a body torque:
+\begin{equation}
+\wv_{\mathrm{cmd}} = -2\omega_n\,\vb{q}_{e,1:3}, \qquad
+\vb{\tau} = -5\omega_n I\,(\wv-\wv_{\mathrm{cmd}}), \qquad
+\omega_n = \frac{4}{\zeta T_s}.
+\end{equation}
+Here $\wv$ is the body rate and $I$ is the inertia. The settings are $\zeta=0.707$ and
+$T_s=\SI{6}{\second}$. The pseudoinverse of the pyramid matrix splits the torque among
+the four wheels, and each wheel command is clipped at its own limit.
+
+The controller has five problems.
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item It needs the true quaternion.
+\item The tuning parameters do not have their stated meaning. For a small error angle
+  $a$ the loop is $\ddot{a}+5\omega_n\dot{a}+5\omega_n^2 a=0$. Its damping ratio is
+  $\sqrt5/2=1.12$ for any value of $\zeta$.
+\item The rate limit never acts. The largest possible rate command is
+  $2\omega_n=\SI{1.89}{\radian\per\second}$, and the limit is
+  \SI{2.0}{\radian\per\second}.
+\item Clipping each wheel separately changes the direction of the body torque.
+\item It has no wheel-fault detection and no way to unload the wheels.
+\end{enumerate}
+
+The provided simulation also has two problems that hide how the controller would
+perform on a 1U. Its wheels give \SI{7}{\milli\newton\metre}, about 30 times the limit
+of a 1U wheel. It also does not conserve momentum, because the wheel torque acts on the
+body and on the wheels with the same sign. In a slew from rest the total momentum should
+stay at zero, but it reaches \SI{6.1}{\milli\newton\metre\second}.
+
+With the plant corrected and 1U wheels fitted, the baseline completes the slew in
+\SI{6.0}{\second}. It also completes both off-nominal cases (Table~\ref{tab:main}). Its
+main weakness is that it depends on the true attitude.
+
+%======================================================================
+\section{Hardware and sensor selection}
+\label{sec:design}
+
+The assignment specifies the wheels, magnetorquers, IMU, and sun sensor. The sun sensor
+measures one direction, so it cannot see rotation about the sun line. A second direction
+is needed for three-axis attitude. A magnetometer is added for this, as in other CubeSat
+designs \cite{babcock2011cubesat}. The magnetorquers also need its field measurement.
+
+In eclipse the sun sensor gives no data, and the gyro alone tracks rotation about the
+field line. Fine pointing in eclipse is therefore not claimed.
+
+Any three of the four wheel axes span three dimensions, so the pyramid can lose one
+wheel and keep three-axis control. Table~\ref{tab:budget} lists the components. The wheel
+is the CubeSpace CW0017, with an assumed maximum speed of \SI{628}{\radian\per\second}
+(6000~rpm).
+
+\begin{table}[htbp]
+\centering
+\caption{Component budget.}
+\label{tab:budget}
+\small
+\begin{tabular}{lrrll}
+\toprule
+Component & Qty & Mass [g] & Key value & Source \\
+\midrule
+Wheel, CW0017 & 4 & 240 & \SI{0.23}{\milli\newton\metre}, \SI{1.77}{\milli\newton\metre\second} & project data \\
+Three-axis gyro       & 1 & 10  & noise $\SI{0.15}{\degree}/\sqrt{\mathrm{hr}}$ & noise: \cite{paluszek2023adcs}; mass: estimate \\
+Sun sensor            & 1 & 5   & noise \SI{0.1}{\degree} per axis & estimate \\
+Magnetometer          & 1 & 10  & noise \SI{1}{\degree} per axis & estimate \\
+Magnetorquers         & 3 & 30  & dipole \SI{0.2}{\ampere\metre\squared} & estimate \\
+Rest of spacecraft    &   & $\sim$1000 & & estimate \\
+\midrule
+Total                 &   & $\sim$1300 & limit \SI{2000}{\gram} (R7) & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\todo{Source needed: datasheets for all five components, including sensor noise, gyro
+bias drift, and power draw.}
+
+On these estimates the mass fits a 1U. The wheels stay below \SI{41}{\percent} of their
+maximum speed in every slew in this report. Power has not been budgeted, so feasibility is
+shown for mass and wheel capacity only.
+
+%======================================================================
+\section{Controller design: two-mode LQR}
+\label{sec:controller}
+
+\subsection{Plant model}
+The attitude quaternion $\qv$ is scalar-first and rotates body vectors to the inertial
+frame. The corrected rotational dynamics are \cite{bayard2010pointing}
+\begin{equation}
+I\dot{\wv} = \vb{\tau}_{\mathrm{ext}} - \wv\times\!\big(I\wv + \vb{h}_w\big)
+             - A_w^{\!\top}\vb{\tau}_w ,
+\label{eq:dyn}
+\end{equation}
+where $\vb{h}_w$ is the wheel momentum in the body frame, $\vb{\tau}_w$ is the vector of
+wheel torques, $A_w$ holds the wheel axes in its rows, and $\vb{\tau}_{\mathrm{ext}}$ is the
+magnetorquer torque. The inertia is \SI{1.27e-3}{\kilo\gram\metre\squared} on each axis.
+The simulation uses fourth-order Runge--Kutta with a \SI{0.1}{\second} step. With this
+model, the momentum error in the slew of Section~\ref{sec:baseline} falls from
+\SI{6.1}{\milli\newton\metre\second} to \SI{0.015}{\milli\newton\metre\second}.
+
+\subsection{Gains}
+For small errors the attitude error vector is $\vb{a}=2\,\vb{q}_{e,1:3}$
+\cite{bach1993linearization}. Linearizing Eq.~\eqref{eq:dyn} about the target at rest
+gives
+\begin{equation}
+\dot{\vb{x}} = A\vb{x}+B\vb{u}, \quad
+\vb{x}=\begin{bmatrix}\vb{a}\\ \wv\end{bmatrix},\;
+A=\begin{bmatrix}0 & I_3 \\ 0 & 0\end{bmatrix},\;
+B=\begin{bmatrix}0 \\ I^{-1}\end{bmatrix},
+\label{eq:linmodel}
+\end{equation}
+where $\vb{u}$ is the body torque command and $I_3$ is the identity matrix. The LQR gain
+minimizes $\int(\vb{x}^{\!\top}Q\vb{x}+\vb{u}^{\!\top}R\vb{u})\,dt$. It is
+$K=R^{-1}B^{\!\top}S$, where $S$ solves the algebraic Riccati equation
+\cite{beatty2006pdlqr,kolosa2015lqr,enejor2023leo}. The command is $\vb{u}=-K\vb{x}$.
+
+Each weight is the inverse square of the largest acceptable value,
+$Q_{ii}=1/x_{i,\max}^2$ and $R_{jj}=\rho/u_{\max}^2$. The wheels set two of these values.
+The torque limit gives $u_{\max}=\SI{5.3e-4}{\newton\metre}$ about each axis. The rated
+momentum gives a maximum body rate of \SI{3.2}{\radian\per\second}. The other values were
+tuned by hand in simulation.
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Slew mode} uses a maximum attitude error of \SI{1.2}{\radian} and
+  $\rho=0.1$. The closed-loop poles are $-0.77\pm0.71j$~rad/s. The damping ratio is 0.73
+  and the predicted settling time is \SI{5.2}{\second}.
+\item \textbf{Fine mode} uses \SI{0.02}{\radian} and $\rho=1$, which gives a stiffer hold
+  with poles at $-3.23\pm3.24j$~rad/s. It also feeds back the integral of $\vb{a}$, with a
+  maximum value of 0.05~rad\,s and a pole at $-0.40$~rad/s. The integral is meant to remove
+  the offset from a constant disturbance torque. Disturbance torques are not simulated, so
+  this benefit is not shown.
+\end{itemize}
+
+\subsection{Switching and saturation}
+The controller enters fine mode when the error is below \SI{5}{\degree} and the rate is
+below \SI{0.02}{\radian\per\second}. It returns to slew mode above \SI{15}{\degree}. The gap
+between the two angles prevents repeated switching.
+
+The term $\wv\times(I\wv+\vb{h}_w)$ is added to $\vb{u}$ to cancel the gyroscopic torque in
+Eq.~\eqref{eq:dyn}. If any wheel command exceeds its limit, all four are scaled by the same
+factor, which keeps the direction of the body torque. The integral stops while the command
+is above the torque limit. Stability is proven for the linear model only. The large slew is
+checked by simulation.
+
+\subsection{Wheel-fault detection}
+A wheel is marked as failed when its speed does not follow its command for five steps in a
+row. The torque is then split among the other three wheels with their own pseudoinverse.
+When wheel 1 fails at the start of the slew, it is detected after \SI{0.4}{\second} and the
+slew settles in \SI{8.9}{\second}. Without detection the slew settles in
+\SI{17.2}{\second}. A wheel that fails while it has no torque command is not detected until
+it is commanded again.
+
+%======================================================================
+\section{Attitude estimator}
 \label{sec:estimator}
 
 \subsection{Sensor models}
-The gyro reads
-$\wv_{\mathrm{meas}}=\wv+\vb{b}+\vb{n}_v$ with bias $\vb{b}$ a random walk
-($\dot{\vb{b}}=\vb{n}_u$) and white noise $\vb{n}_v$. The angle random walk is
-$\SI{0.15}{\degree}/\sqrt{\mathrm{hr}}$ \cite{paluszek2023adcs} and the initial bias
-is \SI{0.71}{\degree\per\second}. The sun sensor and magnetometer each return a
-noisy body-frame unit vector, with \SI{0.1}{\degree} and \SI{1}{\degree} of noise
-per axis. Their inertial references are fixed and perpendicular, which is
-reasonable over a \SI{60}{\second} run but ignores field-model error.
-\todo{Source needed for the sun-sensor, magnetometer, and gyro-bias-drift noise values.}
+The gyro measures $\wv_m=\wv+\vb{b}+\vb{n}_v$, where $\vb{n}_v$ is white noise
+and $\vb{b}$ is a slowly drifting bias \cite{paluszek2023adcs}. The initial bias is
+\SI{0.71}{\degree\per\second}. The sun sensor and magnetometer each return a unit vector in
+the body frame, with the noise in Table~\ref{tab:budget}. Their reference directions are
+fixed and perpendicular. Errors in the magnetic field model are not simulated.
 
-\subsection{MEKF as an EKF with a multiplicative update}
-A quaternion must keep unit norm, so an EKF correction cannot simply be added to
-it. Instead, a standard EKF runs on a six-element \emph{error} state
-$\delta\vb{x}=[\vb{\delta\theta},\,\vb{\delta b}]$, where $\vb{\delta\theta}$ is
-a small rotation applied to the estimate by quaternion multiplication,
-$\qv=\hat{\qv}\otimes\delta\qv$, $\delta\qv\approx[1,\vb{\delta\theta}/2]$. The
-use of an error quaternion with gyro bias follows \cite{paluszek2023adcs}. The
-filter is called multiplicative because the correction is a quaternion product.
-
-\paragraph{Propagation.} The quaternion is advanced by the rotation found from the
-bias-corrected gyro, averaged over the samples at the two ends of the step. The
-error-state transition and process noise are
+\subsection{Filter}
+A quaternion must keep unit length, so a Kalman correction cannot be added to it directly.
+The MEKF estimates a small rotation error $\vb{\delta\theta}$ and the bias error
+$\vb{\delta b}$ instead \cite{paluszek2023adcs}. The rotation error is applied to the
+estimate $\hat{\qv}$ by quaternion multiplication:
 \begin{equation}
-F=\begin{bmatrix}-[\wv\times] & -I_3 \\ 0 & 0\end{bmatrix},\quad
-\Phi=e^{F\,\Delta t},\quad
-P \leftarrow \Phi P\Phi^{\!\top}+Q_d,
+\qv=\hat{\qv}\otimes\begin{bmatrix}1\\ \vb{\delta\theta}/2\end{bmatrix}.
 \end{equation}
-with $Q_d$ the integral over one step of the gyro noise $\vb{n}_v$ and bias noise
-$\vb{n}_u$. The derivation is in
-Appendix~\ref{app:mekf}.
 
-\paragraph{Update.} For each vector measurement $\vb{b}_m$ of inertial reference
-$\vb{r}$, the predicted body vector is $\hat{\vb{b}}=C(\hat{\qv})^{\!\top}\vb{r}$
-and the sensitivity is $H=[\,[\hat{\vb{b}}\times]\;\;0\,]$. After the Kalman
-update the error state is applied to the quaternion and bias and reset to zero.
+Between measurements, the quaternion is advanced with the gyro rate minus the estimated bias.
+Substituting the gyro model into the quaternion kinematics and keeping first-order terms gives
+the error dynamics and the covariance step:
+\begin{equation}
+\begin{bmatrix}\dot{\vb{\delta\theta}}\\ \dot{\vb{\delta b}}\end{bmatrix}
+= F\begin{bmatrix}\vb{\delta\theta}\\ \vb{\delta b}\end{bmatrix}+\text{noise},\quad
+F=\begin{bmatrix}-[\wv\times] & -I_3 \\ 0 & 0\end{bmatrix},\quad
+P \leftarrow e^{F\Delta t} P\, e^{F^{\!\top}\!\Delta t}+Q_d ,
+\end{equation}
+where $P$ is the covariance and $Q_d$ is the gyro noise integrated over one step.
 
-\subsection{Consistency and performance}
-Figure~\ref{fig:estimator} compares the attitude error with the $\pm3\sigma$ bounds
-from $P$. The filter starts at the true attitude but with no knowledge of the bias.
-Over the run the bias error falls from \SI{0.71}{\degree\per\second} to
-\SI{0.003}{\degree\per\second}. Over 20 noise seeds, \SI{99.6}{\percent} of the
-per-axis errors lie inside the bounds, so the filter's own covariance is a fair
-measure of its accuracy.
+Each vector sensor measures a known inertial direction $\vb{r}$. The predicted measurement is
+$\hat{\vb{v}}=C(\hat{\qv})^{\!\top}\vb{r}$, where $C$ is the body-to-inertial rotation
+matrix. Its sensitivity to the error state is $H=[\,[\hat{\vb{v}}\times]\;\;0\,]$. After the
+Kalman update, the estimated errors are applied to the quaternion and bias and then reset to
+zero.
 
-That covariance shows that R4 is out of reach with these sensors. The combined
-3$\sigma$ bound is \SI{0.24}{\degree} after \SI{60}{\second} and levels off at
-\SI{0.15}{\degree} after \SI{10}{\minute}. Rotation about the sun line is the weak
-direction, because only the \SI{1}{\degree} magnetometer sees it.
+\subsection{Estimator performance}
+Figure~\ref{fig:estimator} shows the attitude error and the $\pm3\sigma$ bounds from $P$. The
+filter starts at the true attitude with a bias estimate of zero, so recovery from a wrong
+initial attitude was not tested. After \SI{60}{\second} the bias error is
+\SI{0.003}{\degree\per\second}. Over 20 noise seeds, \SI{99.6}{\percent} of the per-axis errors
+are inside the bounds.
+
+The error about the sun line is the largest, because only the \SI{1}{\degree} magnetometer
+measures it. The sun line is along the body $x$ axis at the start. After the slew it lies in the
+$y$--$z$ plane. The 99.7th-percentile estimation error is \SI{0.27}{\degree}, so R4 is not met.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\textwidth]{estimator.pdf}
-\caption{MEKF attitude error and $\pm3\sigma$ bounds for one seed. The $x$ axis is
-known best because the sun sensor sees it; $y$ and $z$ share the direction seen only
-by the magnetometer.}
+\caption{MEKF attitude error and $\pm3\sigma$ bounds in body axes for one noise seed.}
 \label{fig:estimator}
 \end{figure}
-
-\subsection{Fault detection and reconfiguration}
-A wheel is flagged as failed when it is commanded to accelerate but its measured
-speed does not follow for five steps in a row. The check is skipped near the speed
-limit. The body torque is then allocated to the remaining three wheels with their
-own pseudoinverse. With wheel 1 failed at the start of the slew, the fault is
-flagged after \SI{0.4}{\second} and the slew settles in \SI{8.9}{\second}. Without
-detection it takes \SI{17.2}{\second}.
-
-The detector needs a wheel command to work with. A wheel that fails during a quiet
-hold is not flagged until the next slew. Limiting all wheels to half torque to keep
-a reserve was also tried and rejected, because the nominal slew slowed from
-\SI{5.8}{\second} to \SI{10.4}{\second}. The next section tests the controller,
-estimator, and fault logic together.
 
 %======================================================================
 \section{Results}
 \label{sec:results}
 
-Both controllers fly the corrected plant with aligned CW0017 wheels and the same
-\SI{97}{\degree} slew. Each keeps its own saturation method. The baseline is fed
-the true state, as it was designed, and the proposed design is fed the MEKF
-estimate.
+Both controllers fly the corrected plant with CW0017 wheels and the same \SI{97}{\degree}
+slew, commanded at $t=\SI{1}{\second}$. The baseline gets the true state, as it was designed.
+The proposed design gets the MEKF estimate.
 
-\subsection{Baseline versus proposed}
-Table~\ref{tab:main} gives the comparison. On the nominal slew the settling times
-agree within the step-size uncertainty. The proposed design uses less peak net
-wheel momentum in every case, by \SI{17}{\percent} on the nominal slew
-(\SI{0.79}{\milli\newton\metre\second} against
-\SI{0.95}{\milli\newton\metre\second}).
-
-The baseline settles faster in the off-nominal cases: by \SI{1.0}{\second} with a
-failed wheel, \SI{0.6}{\second} with \SI{20}{\percent} more inertia, and
-\SI{0.7}{\second} with \SI{20}{\percent} less. With a failed wheel it also has the
-lower peak wheel speed. Both controllers complete every case, and the steady-state
-error of the proposed design stays between \SI{0.036}{\degree} and
-\SI{0.038}{\degree} in the failure and inertia cases. Figures~\ref{fig:overview}
-and \ref{fig:failure} show the nominal and failure runs.
-
-Losing the sun sensor for the last \SI{40}{\second} raises the pointing error to
-\SI{0.088}{\degree}. A full eclipse is much longer. After \SI{35}{\minute} without
-the sun sensor the filter's 3$\sigma$ bound grows to \SI{14}{\degree}, although the
-error in that single run stayed below \SI{0.8}{\degree}. Fine pointing in eclipse
-cannot be claimed.
+\subsection{Baseline and proposed design}
+Table~\ref{tab:main} and Figure~\ref{fig:nominal} compare the two designs. On the nominal slew
+the settling times differ by \SI{0.2}{\second}, which is two simulation steps. This is too
+small to claim an improvement. The proposed design has a lower peak $H_w$ in all three cases.
+The reduction on the nominal slew is \SI{17}{\percent}.
 
 \begin{table}[htbp]
 \centering
-\caption{Baseline (true state) and proposed (MEKF estimate) on the same plant.
-Settling is similar on the nominal slew, the baseline settles faster off-nominal,
-and the proposed design has the lower peak $H_w$ throughout. Eclipse does not affect
-the baseline because it is fed the true state.}
+\caption{Baseline with the true state and proposed design with the MEKF estimate.}
 \label{tab:main}
 \small
-\resizebox{\textwidth}{!}{\input{figures/tab_main.tex}}
+\input{figures/tab_main.tex}
 \end{table}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{overview_proposed.pdf}
-\caption{Proposed design, nominal slew. The wheels reach their torque limit during
-the slew and at the switch to fine mode, but stay below a third of their speed
-limit.}
-\label{fig:overview}
+\includegraphics[width=0.75\textwidth]{nominal.pdf}
+\caption{True pointing error on the nominal slew. The proposed design levels off near its
+estimation error. The baseline goes to zero because it is given the true state.}
+\label{fig:nominal}
 \end{figure}
+
+Both designs complete the slew in the off-nominal cases. The baseline settles
+\SI{1.0}{\second} sooner with a failed wheel and \SI{0.6}{\second} sooner with
+\SI{20}{\percent} more inertia. The pointing error of the proposed design changes by
+\SI{0.001}{\degree} or less. Figure~\ref{fig:failure} shows the failed-wheel case.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{overview_failure.pdf}
-\caption{Proposed design with wheel 1 failed from $t=\SI{1}{\second}$. Wheel 1 holds
-its speed while the other three complete the slew.}
+\includegraphics[width=0.95\textwidth]{failure.pdf}
+\caption{Wheel 1 (RW1) failed from $t=\SI{1}{\second}$. Left: pointing error of both designs.
+Right: wheel speeds of the proposed design. The other three wheels complete the slew.}
 \label{fig:failure}
 \end{figure}
 
-\subsection{Effect of using the estimate}
-Table~\ref{tab:truth} feeds each controller the true state and then the estimate.
-Settling barely changes. With the true state the proposed design holds to well
-below \SI{0.001}{\degree}; with the estimate its pointing error is
-\SI{0.037}{\degree}, about the size of the estimation error. The estimator, not the
-controller, limits accuracy.
+\subsection{True state and estimate in the loop}
+Table~\ref{tab:truth} runs each controller first with the true state and then with the MEKF
+estimate. The estimate changes the settling time by \SI{0.1}{\second} or less. It raises the
+pointing error of the proposed design from zero to \SI{0.037}{\degree}. The estimation error in
+that run is \SI{0.034}{\degree}, so the estimator sets the pointing accuracy.
 
-Jitter rises from zero to \SI{0.032}{\degree\per\second}. The baseline shows
-\SI{0.017}{\degree\per\second} on the same estimate because its gains are lower, so
-the fine-mode gain is too stiff for these sensors.
+The baseline has about half the jitter of the proposed design on the same estimate. Its gains
+are lower, so it passes less sensor noise to the wheels. The fine-mode gain is too high for
+these sensors.
 
 \begin{table}[htbp]
 \centering
-\caption{Each controller fed by the true state and by the MEKF estimate on the
-nominal slew. Estimation noise sets both the pointing error and the jitter.}
+\caption{Each controller with the true state and with the MEKF estimate, nominal slew.}
 \label{tab:truth}
 \small
 \input{figures/tab_truth.tex}
 \end{table}
 
-\subsection{Closing the unmet requirements}
+\subsection{Meeting R1, R2, and R4}
 \label{sec:closing}
-One seed is not enough to test a 3$\sigma$ requirement, so the nominal slew was
-repeated for 20 noise seeds. Table~\ref{tab:upgrade} gives the result, along with a
-second case in which the magnetometer and gyro noise are cut by three and the
-fine-mode control weight is raised from $\rho=1$ to $\rho=100$. With these changes
-R1 and R4 are met with almost no margin. R2 is met on average, but the worst
-seed reaches \SI{0.012}{\degree\per\second}. The slew still settles within
-\SI{6.0}{\second}.
+Table~\ref{tab:sensors} gives the 20-seed results. The second case cuts the magnetometer and
+gyro noise by three and raises the fine-mode control weight from $\rho=1$ to $\rho=100$. R1 and
+R4 are then met with a margin of less than \SI{0.004}{\degree}. R2 is met on average, but the
+worst seed is above the limit. The slew settles within \SI{6.0}{\second} for every seed.
 
 \begin{table}[htbp]
 \centering
-\caption{Nominal slew over 20 noise seeds. Better sensors and a softer fine-mode
-gain bring R1, R4, and the average jitter inside their limits.}
-\label{tab:upgrade}
+\caption{Proposed design over 20 noise seeds, nominal slew.}
+\label{tab:sensors}
 \small
-\input{figures/tab_upgrade.tex}
+\input{figures/tab_sensors.tex}
 \end{table}
 
-The assignment asks for superior performance and robustness. The results support
-that claim in specific areas: lower wheel momentum, operation without the true
-attitude, detection of a failed wheel, and wheel unloading. They do not support a
-claim of faster settling or of less sensitivity to inertia error.
+\subsection{Where the proposed design is better}
+The proposed design has four advantages over the baseline. It includes the estimator needed to
+fly without the true attitude. It uses less peak wheel momentum. It detects a failed wheel. It
+can unload the wheels. The results do not show faster settling or lower sensitivity to inertia
+error.
 
 %======================================================================
-\section{Magnetorquer momentum dumping (bonus)}
+\section{Magnetorquer desaturation (bonus)}
 \label{sec:bonus}
 
-Disturbance torques build up wheel momentum, which only an external torque can
-remove. The magnetorquers are commanded with the cross-product law
-\cite{paluszek2023adcs}
+Disturbance torques build up wheel momentum, and only an external torque can remove it. The
+magnetorquers use the cross-product law \cite{paluszek2023adcs}
 \begin{equation}
 \vb{m}=\frac{k}{|\vb{B}|^2}\,(\vb{h}_w\times\vb{B}),\qquad
-\vb{\tau}_{\mathrm{mag}}=\vb{m}\times\vb{B}=-k\,\vb{h}_{w,\perp},
+\vb{\tau}_{\mathrm{ext}}=\vb{m}\times\vb{B},
 \end{equation}
-where $\vb{m}$ is the commanded dipole, $k=\SI{5e-4}{\per\second}$, and
-$\vb{h}_{w,\perp}$ is the part of the wheel momentum perpendicular to the field
-$\vb{B}$. Torque parallel to the field is not available \cite{arefkhani2020cmlqr},
-but the field direction changes around the orbit, so all of $\vb{h}_w$ can be
-removed over time. Each dipole axis is limited to \SI{0.2}{\ampere\metre\squared}.
-The field is a non-tilted dipole along a \SI{500}{\kilo\metre} circular polar orbit.
+where $\vb{m}$ is the dipole, $\vb{B}$ is the magnetic field, and $k=\SI{5e-4}{\per\second}$.
+The torque has no component along $\vb{B}$ \cite{arefkhani2020cmlqr}. The field direction
+changes around the orbit, so all of the momentum can be removed over time.
 
-The wheels start at 200, 150, $-180$, and 120~rad/s and the LQR holds a fixed
-attitude. This run uses true-state feedback and a \SI{0.25}{\second} step, so it
-tests the dumping law and not the estimator. Table~\ref{tab:desat} and
-Figure~\ref{fig:desat} show the net wheel momentum falling by \SI{99}{\percent} in
-three orbits, with a peak dipole of \SI{0.016}{\ampere\metre\squared}. The wheels do
-not stop. They end near 70 to 75~rad/s because equal speeds on all four wheels
-cancel in the pyramid and produce no net momentum, so the magnetorquers cannot act
-on them.
-
-\begin{table}[htbp]
-\centering
-\caption{Magnetorquer desaturation over three orbits. The net momentum is removed
-with a small part of the available dipole.}
-\label{tab:desat}
-\small
-\input{figures/tab_desat.tex}
-\end{table}
+The test uses a dipole field on a \SI{500}{\kilo\metre} polar orbit. The LQR holds a fixed
+attitude with true-state feedback. Figure~\ref{fig:desat} shows the net wheel momentum falling
+from 0.966 to \SI{0.012}{\milli\newton\metre\second} in three orbits, a reduction of
+\SI{99}{\percent}. The peak dipole is \SI{0.016}{\ampere\metre\squared}, and the limit is
+\SI{0.2}{\ampere\metre\squared}. The wheels end at 70 to \SI{75}{\radian\per\second}. Equal
+speeds on all four wheels give zero net momentum, so the magnetorquers cannot remove them.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.9\textwidth]{desat.pdf}
-\caption{Net wheel momentum (left) and wheel speeds (right) during desaturation. The
-speeds converge to a common value that carries no net momentum.}
+\caption{Net wheel momentum (left) and wheel speeds (right) during desaturation.}
 \label{fig:desat}
 \end{figure}
 
 %======================================================================
-\section{Risks and future work}
-\label{sec:risks}
-
-The main risk is sensing. R1, R2, and R4 depend on a magnetometer with about
-\SI{0.3}{\degree} of noise per axis, or another vector sensor that is as accurate,
-and on a better gyro than the one assumed. Field-model error and the magnetorquers'
-own field also corrupt a magnetometer and were not modeled, so the real part may
-need more margin. A low-pass filter on the rate was considered for R2, but in
-trials its delay raised the jitter and, at \SI{0.5}{\second}, destabilized the fine
-mode. Long eclipses need either a second sensor that works in shadow or an operating rule
-against fine pointing there.
-
-The second risk is missing data. Component masses, noise values, and power draw must
-be confirmed against datasheets before CDR. Gravity-gradient, aerodynamic, and
-solar-pressure torques were not modeled; they set how often the wheels must be
-unloaded and would test the integral action.
-
-Two failed wheels leave only two-axis wheel control. The design does not cover this
-case.
-
-%======================================================================
-\section{Conclusion and funding recommendation}
+\section{Risks and recommendation}
 \label{sec:conclusion}
 
-The proposed software flies a 1U CubeSat on its own sensors, which the baseline
-cannot do. It settles a \SI{97}{\degree} slew in \SI{5.8}{\second}, about the same as
-the baseline, with \SI{17}{\percent} less peak wheel momentum. It detects a failed
-wheel in \SI{0.4}{\second}, completes the slew on three, and removes
-\SI{99}{\percent} of the net wheel momentum in three orbits. The baseline remains
-faster in the failure and inertia-error cases.
+The design meets R3, R5, R6, and R7. It does not meet R1, R2, and R4 with the assumed sensors.
+In simulation, better sensors and a softer fine-mode gain bring the average jitter and the
+3$\sigma$ errors inside the limits.
 
-R3, R5, R6, and R7 are met. R1, R2, and R4 are not met with the assumed sensors: the
-99.7th-percentile pointing error is \SI{0.28}{\degree} and the mean body rate is
-\SI{0.034}{\degree\per\second}. With magnetometer and gyro noise cut by three and a
-softer fine-mode gain, they fall to \SI{0.099}{\degree} and
-\SI{0.007}{\degree\per\second}. Funding through CDR is recommended, with three entry
-conditions: sensors selected to that noise level, masses and power confirmed from
-datasheets, and disturbance torques added to the simulation.
+Three items remain open.
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \textbf{Sensors.} The magnetometer needs about \SI{0.3}{\degree} of noise per axis, and
+  the gyro needs a third of the assumed noise. Field-model error would add to this.
+\item \textbf{Component data.} Masses, noise values, and power draw need datasheets.
+\item \textbf{Disturbance torques.} They are not simulated. They set how often the wheels must
+  be unloaded and would test the integral term.
+\end{enumerate}
+Funding through CDR is recommended on the condition that these three items are closed before
+CDR.
 
 %======================================================================
 \appendix
-\section{Assignment compliance map}
-\label{app:compliance}
-Table~\ref{tab:compliance} lists where each assignment item is answered.
-
-\begin{table}[htbp]
-\centering
-\small
-\begin{tabular}{lll}
-\toprule
-Assignment item & Section & Evidence \\
-\midrule
-Describe baseline controller & \ref{sec:baseline} & text \\
-Comment on baseline performance / robustness & \ref{sec:baseline}, \ref{sec:results} & Fig.~\ref{fig:momentum}, Tab.~\ref{tab:main} \\
-Derive improved controller (LQR) & \ref{sec:controller} & Eq.~\eqref{eq:linmodel}, Tab.~\ref{tab:poles} \\
-Define and demonstrate performance / robustness & \ref{sec:perf}, \ref{sec:results} & Tab.~\ref{tab:main}, \ref{tab:upgrade} \\
-Pick determination sensors & \ref{sec:design} & Tab.~\ref{tab:budget} \\
-Design a state estimator & \ref{sec:estimator} & Fig.~\ref{fig:estimator} \\
-Use estimate in control loop & \ref{sec:results} & Tab.~\ref{tab:truth} \\
-Bonus: magnetorquer desaturation & \ref{sec:bonus} & Tab.~\ref{tab:desat}, Fig.~\ref{fig:desat} \\
-\midrule
-Design feasibility (criterion) & \ref{sec:design}, \ref{sec:results} & Tab.~\ref{tab:budget}, \ref{tab:main} \\
-Technical understanding (criterion) & \ref{sec:controller}, \ref{sec:estimator} & Tab.~\ref{tab:poles}, App.~\ref{app:mekf} \\
-Performance improvement (criterion) & \ref{sec:perf}, \ref{sec:results} & Tab.~\ref{tab:main} \\
-\bottomrule
-\end{tabular}
-\caption{Each assignment bullet and success criterion mapped to a section and
-its evidence.}
-\label{tab:compliance}
-\end{table}
-
-\section{MEKF error-dynamics derivation}
-\label{app:mekf}
-With the body-frame multiplicative error $\qv=\hat{\qv}\otimes\delta\qv$,
-$\delta\qv\approx[1,\vb{\delta\theta}/2]$, differentiating and using the gyro
-model $\wv=\wv_{\mathrm{meas}}-\vb{b}-\vb{n}_v$ gives, to first order,
-$\dot{\vb{\delta\theta}}=-[\wv\times]\vb{\delta\theta}-\vb{\delta b}-\vb{n}_v$
-and $\dot{\vb{\delta b}}=\vb{n}_u$, which is the $F$ and process-noise structure
-used in Section~\ref{sec:estimator}. The vector-measurement sensitivity follows
-from $C(\hat{\qv}\otimes\delta\qv)^{\!\top}\vb{r}\approx\hat{\vb{b}}
-+[\hat{\vb{b}}\times]\vb{\delta\theta}$, giving $H=[[\hat{\vb{b}}\times]\;\,0]$.
-
-\section{Code structure and how to run}
+\section{Running the code}
 \label{app:code}
-Flags in \texttt{config.py} select the controller, estimator, wheels, desaturation,
-and inertia. The command \texttt{python results.py} regenerates every figure and table
-in this report and writes the quoted results to \texttt{figures/numbers.json}. The
-main modules are \texttt{sim.py} (closed loop), \texttt{lqr\_controller.py},
-\texttt{mekf.py}, \texttt{sensors.py}, \texttt{magnetics.py}, and
-\texttt{dynamics.py}. The README lists the dependencies and the build steps. The
-project is a fork of the baseline repository \cite{pinto2025repo}.
+The code needs Python 3.9 or later with \texttt{numpy}, \texttt{scipy}, and
+\texttt{matplotlib}. The command
+\begin{center}
+\texttt{python results.py}
+\end{center}
+runs every simulation in this report in about one minute. It writes the figures, the results
+tables, and \texttt{numbers.json} to \texttt{figures/}. The closed loop is in
+\texttt{sim.py}, the controller in \texttt{lqr\_controller.py}, the estimator in
+\texttt{mekf.py}, and all parameters in \texttt{config.py}. The project is a fork of the
+baseline repository \cite{pinto2025repo}.
 
 \bibliographystyle{ieeetr}
 \bibliography{references}
